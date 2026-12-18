@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Crewlink Log Book → HKCAD 407 Logbook Format Tool</title>
+<meta name="description" content="Free offline tool to convert Crewlink merged logbook .txt exports into HKCAD Form 407 Personal Flying Log Book PDF. Runs entirely in-browser, no data upload, works offline. Supports Captain, FO, SO ranks, cruise relief, mixed fleet, simulator sessions.">
+<meta name="keywords" content="HKCAD 407, pilot logbook, Crewlink, flight time, HKCAD Form 407, aviation logbook, pilot tools, flight hours">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="https://logbook2pdf.nev3v3.workers.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Crewlink Log Book → HKCAD 407 Logbook Format Tool">
+<meta property="og:description" content="Convert Crewlink logbook exports to HKCAD Form 407 PDF. Free, offline, no data upload. Supports all pilot ranks, cruise relief, mixed fleet, simulator sessions.">
+<meta property="og:url" content="https://logbook2pdf.nev3v3.workers.dev/">
+<meta property="og:site_name" content="HKCAD 407 Logbook Tool">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Crewlink Log Book → HKCAD 407 Logbook Format Tool">
+<meta name="twitter:description" content="Convert Crewlink logbook exports to HKCAD Form 407 PDF. Free, offline, no data upload.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "HKCAD 407 Logbook Format Tool",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Any (Web Browser)",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "description": "Free offline tool to convert Crewlink merged logbook .txt exports into HKCAD Form 407 Personal Flying Log Book PDF. Runs entirely in-browser, no data upload, works offline.",
+  "featureList": [
+    "Parse Crewlink .txt logbook exports",
+    "HKCAD Form 407 PDF output (A3 landscape)",
+    "Captain (CN), First Officer (FO), Second Officer (SO) rank logic",
+    "Cruise relief factors (Australian / long-haul)",
+    "Mixed fleet aircraft type selection",
+    "Simulator session logging",
+    "Day/night split by departure airport sunrise/sunset",
+    "Totals brought forward / carried forward",
+    "Fully offline, no data upload"
+  ],
+  "author": {
+    "@type": "Person",
+    "name": "Crewlink Logbook Tool"
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #eef2f7;
+    color: #0f172a;
+    line-height: 1.45;
+  }
+  header {
+    background: linear-gradient(135deg, #0b2447, #19376d);
+    color: #fff;
+    padding: 20px 16px 18px;
+  }
+  header h1 { margin: 0 0 4px; font-size: 20px; }
+  header p { margin: 0; font-size: 12.5px; opacity: .85; }
+  main { max-width: 820px; margin: 0 auto; padding: 14px 12px calc(70px + env(safe-area-inset-bottom)); }
+  [hidden] { display: none !important; }
+  .card {
+    background: #fff;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15,23,42,.10);
+    padding: 16px;
+    margin: 14px 0;
+  }
+  h2 { font-size: 16px; margin: 0 0 10px; color: #19376d; display: flex; align-items: center; gap: 8px; }
+  h2 .num {
+    display: inline-flex; width: 24px; height: 24px; border-radius: 50%;
+    background: #19376d; color: #fff; font-size: 13px;
+    align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .hint { font-size: 13px; color: #475569; margin: 0 0 10px; }
+  .explain {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 10px 12px; margin: 0 0 10px; font-size: 13px; color: #334155;
+  }
+  .explain p { margin: 0 0 6px; }
+  .explain ul, .explain ol { margin: 0 0 6px; padding-left: 20px; }
+  .explain li { margin-bottom: 3px; }
+  .explain .formula {
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px;
+    background: #eef2f7; border-radius: 6px; padding: 5px 8px; display: inline-block;
+  }
+  .file-drop {
+    display: block; border: 2px dashed #94a3b8; border-radius: 12px;
+    padding: 28px 14px; text-align: center; color: #334155; font-weight: 600;
+    cursor: pointer; background: #f8fafc; font-size: 16px;
+  }
+  .file-drop.drag { border-color: #2563eb; background: #eff6ff; }
+  .file-drop input { display: none; }
+  .file-drop small { display: block; font-weight: 400; color: #64748b; margin-top: 4px; font-size: 12.5px; }
+  details { margin-top: 12px; }
+  details summary { cursor: pointer; color: #2563eb; font-size: 14px; padding: 4px 0; }
+  textarea, input[type=number], input[type=text], select {
+    width: 100%; font-size: 16px; padding: 10px 12px;
+    border: 1px solid #cbd5e1; border-radius: 9px; background: #fff; color: #0f172a;
+  }
+  textarea { margin-top: 8px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+  select:focus, input:focus, textarea:focus, button:focus-visible, a:focus-visible {
+    outline: 2px solid #2563eb; outline-offset: 1px;
+  }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 46px; padding: 10px 18px; border-radius: 11px; border: 0;
+    font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none;
+    background: #e2e8f0; color: #0f172a;
+  }
+  .btn.primary { background: #2563eb; color: #fff; }
+  .btn.primary:active { background: #1d4ed8; }
+  .btn.big { width: 100%; min-height: 54px; font-size: 17px; margin-top: 6px; }
+  .dl-actions { display: flex; flex-direction: column; gap: 10px; }
+  .dl-actions .btn { width: 100%; margin-top: 0; }
+  .btn.share { background: #0f766e; color: #fff; }
+  .btn.share:active { background: #115e59; }
+  .info {
+    margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+    background: #eff6ff; color: #1e3a8a; font-size: 13.5px; white-space: pre-wrap;
+  }
+  .info.bad { background: #fef2f2; color: #991b1b; }
+  .seg { display: flex; flex-direction: column; gap: 8px; }
+  .seg label {
+    display: flex; align-items: center; gap: 10px; font-size: 15px;
+    padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 10px; cursor: pointer;
+  }
+  .seg label:has(input:checked) { border-color: #2563eb; background: #eff6ff; }
+  .seg input[type=radio] { width: 20px; height: 20px; accent-color: #2563eb; flex: 0 0 auto; }
+  .field { margin: 10px 0; }
+  .field > span { display: block; font-size: 13.5px; color: #334155; margin-bottom: 4px; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 560px) {
+    .grid4 { grid-template-columns: 1fr 1fr; }
+    .grid3 { grid-template-columns: 1fr 1fr; }
+  }
+  .subhead { font-size: 13px; font-weight: 700; color: #334155; margin: 12px 0 6px; }
+  .entry-list { max-height: 340px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+  .entry-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 10px; border-bottom: 1px solid #eef2f7;
+  }
+  .entry-row:last-child { border-bottom: 0; }
+  .entry-row .ent-label { font-size: 13px; color: #334155; min-width: 0; }
+  .entry-row .ent-label b { font-weight: 700; color: #0f172a; }
+  .entry-row select { width: 108px; flex: 0 0 auto; padding: 8px; font-size: 15px; }
+  .sim-row { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; margin: 8px 0; }
+  .sim-head { font-size: 13.5px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+  .sim-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .summary-box {
+    background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 14px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+    white-space: pre-wrap; overflow-x: auto; margin-top: 12px;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .tpl-wrap { overflow-x: auto; border: 1px solid #cbd5e1; border-radius: 10px; -webkit-overflow-scrolling: touch; }
+  table.tpl { border-collapse: collapse; width: 100%; min-width: 1120px; font-size: 10.5px; color: #0f172a; background: #fff; }
+  table.tpl th, table.tpl td { border: 1px solid #94a3b8; padding: 4px 5px; text-align: center; vertical-align: middle; line-height: 1.25; }
+  table.tpl th { background: #e2e8f0; font-weight: 700; font-size: 10px; }
+  table.tpl td.l { text-align: left; }
+  table.tpl tr.shade td { background: #f1f5f9; }
+  table.tpl tr.tot td { font-weight: 700; }
+  table.tpl tr.ex td { color: #334155; }
+  table.tpl tr.blank td { color: #94a3b8; }
+  .footnote { font-size: 12px; color: #64748b; margin-top: 10px; }
+  .toggle-line { display: flex; align-items: center; gap: 10px; font-size: 14.5px; }
+  .toggle-line input { width: 20px; height: 20px; accent-color: #2563eb; }
+  .pv-wrap { position: relative; overflow: auto; max-height: 72vh; border: 1px solid #cbd5e1; border-radius: 10px; -webkit-overflow-scrolling: touch; }
+  table.pv { border-collapse: separate; border-spacing: 0; min-width: 1560px; font-size: 11px; color: #0f172a; background: #fff; }
+  table.pv th, table.pv td { border-right: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 1px 2px; text-align: center; vertical-align: middle; }
+  table.pv th { background: #e2e8f0; font-size: 9.5px; font-weight: 700; padding: 3px 2px; line-height: 1.15; white-space: nowrap; }
+  table.pv thead th { position: -webkit-sticky; position: sticky; top: 0; z-index: 3; background: #e2e8f0; box-shadow: 0 1px 0 #94a3b8; }
+  table.pv input, table.pv select { width: 100%; border: 1px solid transparent; background: transparent; font: inherit; font-size: 11px; padding: 3px 2px; border-radius: 4px; text-align: center; min-width: 0; box-sizing: border-box; }
+  table.pv input:focus, table.pv select:focus { border-color: #2563eb; background: #fff; outline: none; }
+  table.pv input.l { text-align: left; }
+  table.pv td.del button { border: none; background: #fee2e2; color: #b91c1c; font-weight: 700; border-radius: 4px; width: 22px; height: 22px; cursor: pointer; line-height: 1; padding: 0; }
+  table.pv td.del button.ins { background: #dcfce7; color: #166534; margin-right: 2px; }
+  table.pv td.idx { color: #64748b; font-size: 10px; }
+  table.pv tr.shade td { background: #f1f5f9; }
+  table.pv tr.tot td { font-weight: 700; background: #f8fafc; font-size: 10.5px; padding: 3px 4px; white-space: nowrap; }
+  table.pv tr.tot td.l { text-align: left; }
+  .pv-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .pv-note { font-size: 12px; color: #64748b; }
+  #noJsBanner { background: #b91c1c; color: #fff; padding: 12px 16px; font-size: 14px; line-height: 1.45; }
+  #noJsBanner b { font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="noJsBanner">
+  <b>This preview is not running the app's scripts.</b> WhatsApp and the iPhone Files preview never run JavaScript, and iPhone has no way to open a local .html file in Safari — so the buttons on this page cannot respond here. To use the app on an iPhone, open <b>logbook.html as a web link</b> in a browser (host a copy anywhere static and send the link — it opens in WhatsApp's browser with scripts running), open it with an HTML-viewer app from Files, or use a computer.
+</div>
+<header>
+  <h1>Crewlink Log Book → HKCAD 407 Logbook Format Tool</h1>
+  <p>The generated PDF matches the paper HKCAD Form 407 Personal Flying Log Book · A3 landscape · no user data is collected or transmitted — all processing happens entirely on this device, no upload, works offline. Your entries, names, and registrations stay on your device only; nothing is sent to any server or logged anywhere.</p>
+</header>
+<main>
+
+  <!-- ===================== 1. FILE ===================== -->
+  <section class="card" id="stepFile">
+    <h2>Load your merged logbook .txt</h2>
+    <div class="explain">
+      <p><b>How to get the .txt file:</b></p>
+      <ol>
+        <li>Open <b>Crewlink Mobile</b> → <b>Profile</b> → <b>Log Book</b></li>
+        <li>Select your <b>date range and criteria</b></li>
+        <li>Tap <b>“Download”</b> to download the .txt to your phone (then choose it below) — or tap <b>“Copy all”</b> to copy the text and paste it into “…or paste the text instead”.</li>
+      </ol>
+    </div>
+    <label class="file-drop" id="fileDrop" for="txtFile">
+      Tap to choose your .txt file
+      <small>or drag it here (desktop) · nothing leaves your device</small>
+      <input type="file" id="txtFile" accept=".txt,text/plain">
+    </label>
+    <details>
+      <summary>…or paste the text instead</summary>
+      <textarea id="pasteArea" rows="6" placeholder="Paste the merged logbook .txt content here"></textarea>
+      <p class="hint" style="margin-top:6px">This tool runs entirely on your phone — nothing is uploaded. For best performance on older phones, consider pasting no more than 2–3 years of data at a time (≈400–600 sectors).</p>
+      <div style="margin-top:8px"><button type="button" class="btn" id="usePaste">Use pasted text</button></div>
+    </details>
+    <div id="parseInfo" class="info" hidden></div>
+  </section>
+
+  <!-- ===================== FORM ===================== -->
+  <form id="form" hidden>
+
+    <!-- 1) rank -->
+    <section class="card">
+      <h2><span class="num">1</span> Your rank</h2>
+      <p class="hint">Decides the <b>Holder's operating capacity</b> of every flight entry, and therefore WHICH Day/Night sub-column gets the hours.</p>
+      <div class="field">
+        <select id="rank">
+          <option value="CN" selected>CN — Captain: every flight entry is P1 (PIC always logs P1 per regulation)</option>
+          <option value="FO">FO — First Officer: P1 U/S when BOTH takeoff and landing are accomplished, otherwise P2</option>
+          <option value="SO">SO — Second Officer: every flight entry is P2X (SO only does cruise relief)</option>
+        </select>
+      </div>
+      <p class="hint" style="margin-top:6px">The takeoff and landing columns of the <code>.txt</code> are checked for each sector — <b>both</b> must be non-zero for FO to get P1 U/S. Exception: if crosswind outside FO limits prevented <b>either</b> takeoff or landing, time at the flying controls still counts as P1 (U/S) — override the capacity manually in the preview if needed. <b>SO under training: select FO instead</b> — your P1(U/S) hours will be counted whenever there is a takeoff and landing. Simulator sessions keep their own capacity setting below.</p>
+    </section>
+
+    <!-- 1b) CN PIC (shown only when rank = CN) -->
+    <section class="card" id="cnPicCard" hidden>
+      <h2><span class="num">1b</span> Captain — are you the PIC?</h2>
+      <p class="hint">When your rank is <b>CN (Captain)</b>, you are normally the Pilot-in-command.</p>
+      <div class="field">
+        <label><input type="radio" name="cnPicAll" value="yes" checked> Yes — I am the PIC of every flight</label>
+        <label style="display:block;margin-top:6px"><input type="radio" name="cnPicAll" value="no"> No — not the PIC of every flight</label>
+      </div>
+      <div id="cnPicNotSelfWrap" hidden style="margin-top:10px">
+        <div class="subhead">Select the flight entry(ies) where you are NOT the PIC (PIC ≠ SELF):</div>
+        <p class="hint" style="margin:0 0 8px;padding-left:20px">All other entries get PIC = SELF and co-pilot left blank.</p>
+        <div id="cnPicNotSelfList" class="entry-list"></div>
+      </div>
+      <p class="hint" id="cnPicHintYes" style="margin-top:8px">PIC = SELF for every flight; co-pilot left blank. You can add a co-pilot name in the final preview/editing section.</p>
+      <p class="hint" id="cnPicHintNo" hidden style="margin-top:8px">Selected entries keep their .txt commander as PIC; all other entries render SELF. You can edit the PIC column in the final preview section.</p>
+    </section>
+
+    <!-- 1b) FO upgrade training (shown only when rank = FO) -->
+    <section class="card" id="foUpgradeCard" hidden>
+      <h2><span class="num">1b</span> FO upgrade training</h2>
+      <p class="hint">Select Yes if you are an SO undergoing upgrade training to FO or recently upgraded to FO.</p>
+      <ul class="hint" style="margin:0 0 10px;padding-left:20px">
+        <li><b>Before the upgrade date</b> (in SO training) → SO logic applies: every flight is <b>P2X</b>.</li>
+        <li><b>On or after the upgrade date</b> (upgraded to FO) → FO logic applies: <b>P1 U/S</b> when both takeoff and landing are accomplished, otherwise <b>P2</b>.</li>
+      </ul>
+      <div class="field">
+        <label><input type="radio" name="foUpgradeTraining" value="no" checked> No — not under upgrade training (use FO logic for all flights)</label>
+        <label style="display:block;margin-top:6px"><input type="radio" name="foUpgradeTraining" value="yes"> Yes — under upgrade training</label>
+        <div class="field" id="foUpgradeTrainingYesWrap" style="margin-top:8px" hidden>
+          <span>Upgrade date (cutoff — flights before this date are P2X, from this date onward FO logic)</span>
+          <input type="date" id="foUpgradeDate">
+        </div>
+      </div>
+    </section>
+
+    <!-- 2) aircraft type / mixed fleet -->
+    <section class="card">
+      <h2><span class="num">2</span> Aircraft type</h2>
+      <p class="hint">Printed in the "Type" column of every normal (non-simulator) row.</p>
+      <div class="seg">
+        <label><input type="radio" name="mixed" value="no" checked> No — one type for all entries</label>
+        <label><input type="radio" name="mixed" value="yes"> Yes — mixed fleet: pick a type for each entry</label>
+      </div>
+      <div id="singleTypeWrap" class="field" style="margin-top:10px">
+        <span>Type for all flight entries</span>
+        <select id="globalType">
+          <option selected>A300</option>
+          <option>A320</option>
+          <option>A321</option>
+          <option>A333</option>
+          <option>A359</option>
+          <option>A35K</option>
+          <option>B738</option>
+          <option>B744</option>
+          <option>B748</option>
+          <option>B773ER</option>
+          <option>B777</option>
+          <option>PA-28</option>
+        </select>
+        <p class="hint" style="margin-top:6px">If your desired type is not listed, you can edit it directly in the preview table at the end.</p>
+      </div>
+      <div id="mixedWrap" hidden>
+        <div class="field">
+          <span>Set all flight entries to</span>
+          <select id="bulkType">
+            <option value="">— choose to apply to all —</option>
+            <option>A300</option><option>A320</option><option>A321</option><option>A333</option>
+            <option>A359</option><option>A35K</option>
+            <option>B738</option><option>B744</option><option>B748</option>
+            <option>B773ER</option><option>B777</option>
+            <option>PA-28</option>
+          </select>
+
+        </div>
+        <div class="subhead">Per-entry aircraft type</div>
+        <div id="perEntryList" class="entry-list"></div>
+      </div>
+    </section>
+
+    <!-- 3) cruise relief -->
+    <section class="card">
+      <h2><span class="num">3</span> Cruise relief</h2>
+      <p class="hint">Were you flying as cruise relief on long sectors? The factor is the share of the <b>block time</b> (off-block → on-block, including taxi) that YOU log. It multiplies the block hours before they go into the Day / Night / Instrument-flying columns.</p>
+      <div class="explain">
+        <p><b>Reminder — only in-seat time counts:</b> flight time can only be logged for the time you are actually in the seat at the controls. With an <b>augmented crew</b> you cannot log all block hours (rest time in the bunk is not flight time) <b>unless you are the Captain</b>, so a <b>factor is applied</b> to control and reflect that deduction in the block hours.</p>
+        <p><b>Which flights use a factor:</b></p>
+        <ul>
+          <li><b>Block time over 8 hr</b> — cruise relief applies <b>automatically</b> (you can override the factor per flight in the preview).</li>
+          <li><b>Block time 6–8 hr</b> — <b>no factor by default</b>; choose per flight below (and you can change it in the preview).</li>
+          <li><b>Block time under 6 hr</b> — <b>never</b> gets a factor (all block hours count in full).</li>
+        </ul>
+        <p><b>Two crew-composition factors:</b> the <b>3-man crew factor</b> is used for flights with block time <b>below the threshold</b>; the <b>4-man crew factor</b> is used for flights with block time <b>at or above the threshold</b>. The threshold defaults to <b>9.5 hr</b> but is configurable below — set it to your airline's crossover point. This covers the common case where shorter long-haul sectors (e.g. HKG–AKL ~9.5 hr) use 3-man crew while longer ones use 4-man.</p>
+        <p><b>What a factor means, in plain terms:</b> <b>logged hours = block time × factor</b> — the block hours are directly multiplied by the factor. The factor represents the share of block time you actually spend at the controls.</p>
+        <ul>
+          <li><b>~0.55–0.65</b> typical for 3-man crew (2 operating, 1 resting): a 9 hr sector logs ~5–6 hr for you.</li>
+          <li><b>~0.40–0.50</b> typical for 4-man crew (2 operating, 2 resting): a 10 hr sector logs ~4–5 hr for you.</li>
+          <li><b>1.0</b> = all of it counts (no reduction, e.g. 2-man ops or Captain logging full block).</li>
+        </ul>
+        <p><b>Common convention:</b> take the block time, minus about 1.5 hr (takeoff / landing / taxi), then divide the rest by the number of <b>operating</b> crew (2):</p>
+        <p class="formula">factor = (block − 1.5) × 2 ÷ crew ÷ block</p>
+        <p>Ballpark: <b>8 hr → 3-man ~0.54, 4-man ~0.41</b>; <b>9 hr → 3-man ~0.56, 4-man ~0.42</b>; <b>10 hr → 3-man ~0.57, 4-man ~0.43</b>; <b>12 hr → 3-man ~0.58, 4-man ~0.44</b>. Adjust to match your airline's actual rostering.</p>
+      </div>
+      <div class="field">
+        <select id="cruise">
+          <option value="no" selected>No — block hours count in full (factor 1.0)</option>
+          <option value="yes">Yes — apply cruise-relief factors (flights over 8 hr; 6–8 hr flights asked below)</option>
+        </select>
+      </div>
+      <div id="factorWrap" hidden>
+        <div class="field">
+          <span>Crossover threshold (hr): below = 3-man factor, above = 4-man factor</span>
+          <input type="number" id="crThreshold" value="9.5" min="0" max="24" step="0.1" inputmode="decimal" style="width:80px">
+          <div class="hint" style="margin-top:4px">Default 9.5 hr. Change if your airline uses a different crossover (e.g. 9.0, 10.0).</div>
+        </div>
+        <div class="field">
+          <span>3-man crew factor — block time <b>below threshold</b> (0–1, e.g. 0.6)</span>
+          <input type="number" id="factor3M" value="0.6" min="0" max="1" step="any" inputmode="decimal">
+          <div class="hint" id="factor3MNote" style="margin-top:6px">Suggested: 0.55–0.65 for sectors ~8–10 hr (3-man crew). Adjust per your airline convention.</div>
+        </div>
+        <div class="field">
+          <span>4-man crew factor — block time <b>at/above threshold</b> (0–1, e.g. 0.45)</span>
+          <input type="number" id="factor4M" value="0.45" min="0" max="1" step="any" inputmode="decimal">
+          <div class="hint" id="factor4MNote" style="margin-top:6px">Suggested: 0.40–0.50 for sectors ~10–14 hr (4-man crew). Adjust per your airline convention.</div>
+        </div>
+        <div id="cr7Wrap" hidden>
+          <div class="subhead">6–10 hr flights — likely crew composition varies. Set default factor per flight (preview lets you override per row):</div>
+          <div id="cr7List" class="entry-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4) brought forward -->
+    <section class="card">
+      <h2><span class="num">4</span> Totals brought forward</h2>
+      <p class="hint">Running numbers from the previous page. This appears as the top row when you start a new page in your logbook. Leave blank (or 0) to ignore.</p>
+      <div class="grid2">
+        <div class="field"><span>Takeoffs</span><input type="number" id="bf_tkoff" placeholder="0" inputmode="numeric"></div>
+        <div class="field"><span>Landings</span><input type="number" id="bf_ldg" placeholder="0" inputmode="numeric"></div>
+      </div>
+      <div class="subhead">Day flying</div>
+      <div class="grid4">
+        <div class="field"><span>P1</span><input type="number" id="bf_d0" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>P1(U/S)</span><input type="number" id="bf_d1" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>P2/P2X</span><input type="number" id="bf_d2" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>P/UT</span><input type="number" id="bf_d3" placeholder="0" step="any" inputmode="decimal"></div>
+      </div>
+      <div class="subhead">Night flying</div>
+      <div class="grid4">
+        <div class="field"><span>P1</span><input type="number" id="bf_n0" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>P1(U/S)</span><input type="number" id="bf_n1" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>P2/P2X</span><input type="number" id="bf_n2" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>P/UT</span><input type="number" id="bf_n3" placeholder="0" step="any" inputmode="decimal"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><span>Instrument flying (hr)</span><input type="number" id="bf_instr" placeholder="0" step="any" inputmode="decimal"></div>
+        <div class="field"><span>Simulator time (hr)</span><input type="number" id="bf_sim" placeholder="0" step="any" inputmode="decimal"></div>
+      </div>
+    </section>
+
+    <!-- 5) simulator sessions -->
+    <section class="card" id="simCard" hidden>
+      <h2><span class="num">5</span> Simulator sessions</h2>
+      <p class="hint">Each session is logged as 2.0 hr instrument, 4.0 hr simulator, journey "SIM". Takeoffs/landings are not asked. Type from the .txt (777 → B777). Operating capacity defaults to <b>P1 U/S</b> for training codes starting with <b>P</b> and for <b>I8</b> / <b>IR</b>; otherwise <b>P/UT</b>. <b>Captains (CN)</b> log every simulator session as <b>P1</b> with <b>SELF</b> as PIC. The <b>simulator number defaults to 14 (CPA14)</b> — change it <b>manually</b> to the simulator actually used: check your <b>published roster</b>, where the simulator session code (e.g. <code>S1514</code>) indicates which simulator was used. If you no longer have access to previous rosters, look it up in <b>My Case &gt; Detailed Roster Enquiry</b>. You can also edit the simulator number in the final preview table.</p>
+      <div id="simList"></div>
+    </section>
+
+    <!-- 6) preview / edit / delete -->
+    <section class="card" id="previewCard" hidden>
+      <h2><span class="num">6</span> Preview — edit or delete entries</h2>
+      <p class="hint">These are the exact rows that will go into the PDF. Every cell is editable — change a value and the totals below update immediately. Press <b>✕</b> to delete a row, or <b>＋</b> to insert a new flight entry below it (the toolbar button <b>＋ Insert flight entry</b> appends one at the end). The flight number and "blk time" text are part of <b>Remarks</b>. The <b>Cruise relief</b> column (for flights when cruise relief is on in card 3) lets you choose <b>Auto / 3-man / 4-man / Off</b> per row — overriding the global threshold. Color coding: <b>thick left border</b> on the CR cell and affected hours (Day/Night/Instr) — <span style="border-left:4px solid #ff8f00;padding-left:8px">3-man = amber</span>, <span style="border-left:4px solid #2e7d32;padding-left:8px">4-man = dark green</span>, <span style="border-left:4px solid #c62828;padding-left:8px">Off = red</span>, <span style="border-left:4px solid #616161;padding-left:8px">Auto = gray</span>. The table scrolls inside its box with the column headers pinned at the top.</p>
+      <div class="pv-tools">
+        <span class="pv-note" id="pvCount"></span>
+        <span class="pv-note" id="pvEdited"></span>
+        <button type="button" class="btn" id="pvReset">Reset manual edits</button>
+        <button type="button" class="btn" id="pvAdd">＋ Insert flight entry</button>
+      </div>
+      <div class="pv-wrap">
+        <table class="pv" id="pvTable">
+          <colgroup>
+            <col style="width:52px"><col style="width:28px"><col style="width:86px"><col style="width:56px"><col style="width:60px"><col style="width:98px"><col style="width:54px"><col style="width:80px"><col style="width:158px"><col style="width:52px"><col style="width:52px"><col style="width:42px"><col style="width:42px"><col style="width:50px"><col style="width:54px"><col style="width:54px"><col style="width:50px"><col style="width:50px"><col style="width:54px"><col style="width:54px"><col style="width:50px"><col style="width:56px"><col style="width:52px"><col style="width:230px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th></th><th>#</th><th>Date</th><th>Type</th><th>Reg</th><th>Pilot-in-<br>command</th><th>Co-pilot<br>or Student</th><th>Holder's<br>operating<br>capacity</th><th>From -To<br>(Dep) (Times) (Arr)</th><th>Block<br>(hr)</th><th>Cruise<br>relief</th><th>Take-<br>offs</th><th>Landings</th>
+              <th>Day<br>P1</th><th>Day<br>P1(U/S)</th><th>Day<br>P2/P2X</th><th>Day<br>P/UT</th>
+              <th>Night<br>P1</th><th>Night<br>P1(U/S)</th><th>Night<br>P2/P2X</th><th>Night<br>P/UT</th>
+              <th>Instru-<br>ment</th><th>Simu-<br>lator</th><th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody id="pvBody"></tbody>
+          <tfoot id="pvFoot"></tfoot>
+        </table>
+      </div>
+    </section>
+
+    <button type="submit" class="btn primary big" id="genBtn">Generate PDF</button>
+    <p class="footnote">The PDF is built right here in your browser and saved to your device.</p>
+  </form>
+
+  <!-- ===================== RESULT ===================== -->
+  <section class="card" id="resultCard" hidden>
+    <h2>Done — your PDF is ready</h2>
+    <div class="dl-actions">
+      <a id="downloadLink" class="btn primary big" href="#" download>Download / Save PDF</a>
+      <button id="shareBtn" class="btn share big" type="button" hidden>Share / Save to Files…</button>
+      <a id="openLink" class="btn big" href="#" target="_blank" rel="noopener">Open PDF in new tab</a>
+    </div>
+    <p id="shareMsg" class="info bad" hidden></p>
+    <p class="footnote"><b>iPhone:</b> tap <b>Download / Save PDF</b> → the PDF is saved to <b>Files → Downloads</b> and opens in the Files viewer; or tap <b>Share / Save to Files…</b> to save it to iCloud Drive, AirDrop it, or send it on. In WhatsApp's in-app browser, if a button does nothing, tap the browser's Share button or <b>Open in Safari</b> first. On Android the PDF goes to Downloads.</p>
+    <div id="summary" class="summary-box"></div>
+  </section>
+
+  <!-- ===================== EXAMPLE / BLANK TEMPLATE ===================== -->
+  <section class="card" id="exampleCard">
+    <h2>Example — Form 407 result (blank template)</h2>
+    <p class="hint">This is exactly what the paper HKCAD Form 407 Personal Flying Log Book looks like — the generated PDF matches it: <b>TOTALS BROUGHT FORWARD</b> at the top, data rows (18 per page), <b>TOTALS CARRIED FORWARD</b> at the bottom. The first rows are sample entries; the faded row shows an empty entry. Your PDF will contain your own logbook rows.</p>
+    <div class="tpl-wrap">
+      <table class="tpl">
+        <thead>
+          <tr>
+            <th rowspan="2">Date</th>
+            <th rowspan="2">Type</th>
+            <th rowspan="2">Registration</th>
+            <th rowspan="2">Pilot-in-command</th>
+            <th rowspan="2">Co-pilot or<br>Student</th>
+            <th rowspan="2">Holder's<br>operating<br>capacity</th>
+            <th rowspan="2">From -To<br>(Dep) (Times) (Arr)</th>
+            <th rowspan="2">Take-<br>offs</th>
+            <th rowspan="2">Landings</th>
+            <th colspan="4">Day flying</th>
+            <th colspan="4">Night flying</th>
+            <th rowspan="2">Instrument<br>Flying</th>
+            <th rowspan="2">Simulator<br>Time</th>
+            <th rowspan="2">Remarks</th>
+          </tr>
+          <tr>
+            <th>P1</th><th>P1(U/S)</th><th>P2/P2X</th><th>P/UT</th>
+            <th>P1</th><th>P1(U/S)</th><th>P2/P2X</th><th>P/UT</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="tot">
+            <td colspan="7" class="l">TOTALS BROUGHT FORWARD</td>
+            <td>0</td><td>0</td>
+            <td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>0.0</td><td>0.0</td><td></td>
+          </tr>
+          <tr class="shade ex">
+            <td>13 Oct 2025</td><td>B777</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P1</td>
+            <td class="l">VHHH-CYVR 02:50z-14:24z</td><td>1</td><td>1</td>
+            <td>7.2</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>4.4</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>11.6</td><td>0.0</td>
+            <td class="l">CX001 VHHH-CYVR blk time: 02:50-14:24 11hr34min Auto land N</td>
+          </tr>
+          <tr class="ex">
+            <td>15 Oct 2025</td><td>B777</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P1</td>
+            <td class="l">CYVR-VHHH 16:20z-06:13z</td><td>1</td><td>1</td>
+            <td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>13.9</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>13.9</td><td>0.0</td>
+            <td class="l">CX002 CYVR-VHHH blk time: 16:20-06:13 13hr53min Auto land N</td>
+          </tr>
+          <tr class="shade ex">
+            <td>23 Oct 2025</td><td>B777</td><td>CPA14</td><td class="l"></td><td>SELF</td><td>P/UT</td>
+            <td class="l">SIM</td><td></td><td></td>
+            <td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>0.0</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>2.0</td><td>4.0</td>
+            <td class="l">SIM SESSION Training type: 1S</td>
+          </tr>
+          <tr class="ex">
+            <td>25 Oct 2025</td><td>A359</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P1</td>
+            <td class="l">VHHH-EGLL<br>16:03z-06:39z</td><td>1</td><td>1</td>
+            <td>3.5</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>10.5</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>14.0</td><td>0.0</td>
+            <td class="l">CX003 VHHH-EGLL blk time: 16:03-06:39 14hr36min Auto land N</td>
+          </tr>
+          <tr class="shade ex">
+            <td>27 Oct 2025</td><td>A359</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P1</td>
+            <td class="l">EGLL-VHHH 17:53z-05:56z</td><td>0</td><td>0</td>
+            <td>0.0</td><td>0.0</td><td>1.0</td><td>0.0</td>
+            <td>0.0</td><td>0.0</td><td>11.1</td><td>0.0</td>
+            <td>12.1</td><td>0.0</td>
+            <td class="l">CX004 EGLL-VHHH blk time: 17:53-05:56 12hr3min Auto land N</td>
+          </tr>
+          <tr class="ex">
+            <td>04 Nov 2025</td><td>B773ER</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P1</td>
+            <td class="l">VHHH-KLAX 04:32z-16:52z</td><td>1</td><td>1</td>
+            <td>1.5</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>10.8</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>12.3</td><td>0.0</td>
+            <td class="l">CX005 VHHH-KLAX blk time: 04:32-16:52 12hr20min Auto land N</td>
+          </tr>
+          <tr class="shade ex">
+            <td>02 Nov 2025</td><td>B777</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P1 U/S</td>
+            <td class="l">VHHH-LAX 14:00z-06:30z</td><td>1</td><td>1</td>
+            <td>3.0</td><td>0.0</td><td>0.0</td><td>0.0</td>
+            <td>0.0</td><td>4.0</td><td>0.0</td><td>0.0</td>
+            <td>7.0</td><td>0.0</td>
+            <td class="l">CX006 VHHH-LAX blk time: 14:00-06:30 16hr30min Auto land N</td>
+          </tr>
+          <tr class="ex">
+            <td>05 Nov 2025</td><td>A321</td><td>B-XXX</td><td class="l">JOHN DOE</td><td>SELF</td><td>P2</td>
+            <td class="l">LAX-SFO 10:15z-12:45z</td><td>0</td><td>0</td>
+            <td>0.0</td><td>0.0</td><td>2.0</td><td>0.0</td>
+            <td>0.0</td><td>0.0</td><td>0.5</td><td>0.0</td>
+            <td>2.5</td><td>0.0</td>
+            <td class="l">CX007 LAX-SFO blk time: 10:15-12:45 2hr30min Auto land N</td>
+          </tr>
+          <tr class="shade blank">
+            <td>dd Mmm yyyy</td><td>—</td><td>—</td><td class="l">—</td><td>SELF</td><td>—</td>
+            <td class="l">— (—)</td><td></td><td></td>
+            <td></td><td></td><td></td><td></td>
+            <td></td><td></td><td></td><td></td>
+            <td></td><td></td><td class="l"></td>
+          </tr>
+          <tr class="tot">
+            <td colspan="7" class="l">TOTALS CARRIED FORWARD</td>
+            <td>4</td><td>4</td>
+            <td>12.2</td><td>0.0</td><td>1.0</td><td>0.0</td>
+            <td>39.6</td><td>0.0</td><td>11.1</td><td>0.0</td>
+            <td>65.9</td><td>4.0</td><td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="footnote">Example for rank <b>CN</b> (Captain): sectors with a takeoff or landing entry are logged as <b>P1</b>; the sector with neither (27 Oct) is now logged as <b>P1</b> per regulation, so its hours sit in the P1 sub-columns. Example for rank <b>FO</b> (First Officer): rows with both takeoff and landing are logged as <b>P1 U/S</b> with hours in the P1(U/S) sub-columns; rows with no takeoff/landing are logged as <b>P2</b> with hours in the P2/P2X sub-columns. Names, registrations and flight numbers are fictional (JOHN DOE). Day/Night splits are estimates from the departure airport's sunrise/sunset; odd rows are shaded.</p>
+  </section>
+
+</main>
+
+<!-- ===================== FAQ ===================== -->
+<section class="card" id="faq" style="max-width:820px;margin:14px auto;padding:14px;">
+  <h2><span class="num">FAQ</span> Frequently asked questions</h2>
+
+  <details class="faq-item">
+    <summary>Does this tool collect or store my logbook data?</summary>
+    <p>No. All processing happens entirely on your device — the .txt file, form answers, and generated PDF never leave your browser or phone. No data is uploaded to any server, logged, or transmitted anywhere.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>How does it work offline?</summary>
+    <p>The entire tool (parsing the .txt, computing day/night blocks, applying cruise relief, building the PDF) runs client-side in JavaScript. No external libraries, no CDN, no network required. Once the page is loaded, you can disconnect from the internet and it continues to work.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>Why can't I just open the .html file from WhatsApp/Files on iPhone?</summary>
+    <p>WhatsApp's in-app preview and iOS Files Quick Look do not execute JavaScript. Since the app is a single-page JavaScript application, the preview shows a red banner *"This preview is not running the app's scripts"* and buttons cannot respond. The only one-tap path is a hosted HTTPS link so tapping the link opens the page in the browser where JavaScript runs.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>Can I use this without a web host — just double-click the .html?</summary>
+    <p>On desktop, yes — any browser opens local .html files and runs JavaScript. On iPhone, no — local .html files cannot be opened in Safari from Files or WhatsApp preview.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>What if I get a script error in the browser?</summary>
+    <p>The app shows the error in red above the buttons. Try reloading the page. If it keeps happening, open the .html in a desktop browser, or host it and test from the link.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>What prompts appear on the page?</summary>
+    <p>When the form loads, the script runs <code>loadTxt()</code> on your <code>.txt</code> and then asks for answers in this order:</p>
+    <ol>
+      <li><b>Rank</b> (CN / FO / SO): decides which Day/Night sub-column receives the hours for each flight. <b>CN</b> → all flights P1. <b>FO</b> → P1 U/S only when BOTH takeoff and landing are accomplished, otherwise P2. <b>SO</b> → all flights P2X (SO only does cruise relief). <b>SO under training: select FO</b> — P1(U/S) will be counted when there is a takeoff and landing. If you are an FO undergoing upgrade training, a follow-up prompt asks for your <b>upgrade date</b>: flights before that date use SO logic (P2X), on/after use FO logic.</li>
+      <li><b>FO upgrade training</b> (shown only when rank = FO): choose Yes and enter a date — before the date ⇒ P2X (SO logic), on/after ⇒ P1 U/S or P2 (FO logic).</li>
+      <li><b>Mixed fleet</b> (yes/no): if **yes**, you must pick an aircraft type for *every* flight row; if **no** (or default **n**), one type (globalType) is used for all entries.</li>
+      <li><b>Aircraft type</b>: dropdowns list A300, A320, A321, A333, A359, A35K, B738, B744, B748, B773ER, B777, PA-28. Per-row selections only when mixed fleet. If your desired type is not in the dropdown, you can edit it directly in the preview table at the end.</li>
+      <li><b>Global type</b>: aircraft type applied to all entries when not mixed.</li>
+      <li><b>Cruise relief</b> (yes/no): per flight, shown only when cruise relief is enabled in card 3; toggle via checkboxes or <code>c&lt;n&gt;</code> (only for non-sim rows).</li>
+      <li><b>Australian flight factor</b> (input 0–1, default 1): share of block time below 9.5 hr.</li>
+      <li><b>Long-haul factor</b> (input 0–1, default 1): share of block time 9.5 hr and above.</li>
+      <li><b>Simulator sessions</b>: choose type from the <code>.txt</code> (e.g. <code>P5</code>, <code>P6</code> → normalizes <code>777</code>→<code>B777</code>); default simulator no. = 14, reg = CPA14.</li>
+      <li><b>Takeoff / landing columns</b>: columns 10 & 11 of each row (<code>date  flight  reg  PIC  co-pilot  block hrs …</code>). Example row: <code>2025/10/27  250   LHR HKG   B-XXX  12:03  17:53 ... 1  1  N  JOHN DOE</code>.</li>
+    </ol>
+  </details>
+
+  <details class="faq-item">
+    <summary>What happens if I leave some cells blank?</summary>
+    <p>The script treats missing values as zero where appropriate (day/night, block hours, capacity) and still computes totals. Press <b>Reset manual edits</b> to restore computed values after editing/deleting rows.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>How is the "no upload" guarantee enforced?</summary>
+    <p>The tool never sends the <code>.txt</code> to any server. The generated PDF is written locally in memory and saved to disk next to the <code>.txt</code>. Only the final file leaves the device.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>How are Day / Night flying times calculated?</summary>
+    <p>For each flight sector, the script uses the <b>departure airport's coordinates</b> and a <b>solar almanac formula</b> (based on day of year, latitude, longitude) to estimate sunrise and sunset UTC times for that date. The sector's off-block → on-block window (in UTC minutes) is then overlapped with the local night window (sunset → sunrise):</p>
+    <ul>
+      <li><b>Night</b> = minutes inside the sunset-to-sunrise window</li>
+      <li><b>Day</b> = total block minutes − night minutes</li>
+    </ul>
+    <p>These totals (in hours) are placed into the appropriate <b>Day P1 / P1(U/S) / P2-P2X / P-UT</b> and <b>Night P1 / P1(U/S) / P2-P2X / P-UT</b> sub-columns based on your <b>Rank</b> and the flight's <b>Operating Capacity</b> (determined from takeoff/landing flags for FO; always P1 for CN; always P2X for SO).</p>
+    <p><b>Polar edge cases</b>: if the algorithm detects 24-hour sun (polar day) the entire sector is Day; if 24-hour darkness (polar night) it is all Night.</p>
+    <p>The result is an <b>estimate</b> — actual sunrise/sunset at altitude and exact position may differ slightly. You can always override any Day/Night cell in the preview table before generating the PDF.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>Why do Day + Night sometimes not exactly equal Instrument in the totals?</summary>
+    <p>Each flight row stores <b>pre-rounded</b> values so that the displayed cells are internally consistent:</p>
+    <ul>
+      <li>For regular flights: <b>displayed Day + displayed Night = displayed Instrument</b> in every row.</li>
+      <li>For simulator sessions: Day = Night = 0, Instrument = 2.0 (simulator time goes to Instrument flying, not Day/Night).</li>
+    </ul>
+    <p>The rounding uses a <code>splitConsistent()</code> method: the exact Day/Night split is proportionally scaled so their 1-decimal-place rounded values sum exactly to the rounded Instrument total. This means the numbers you see on screen/PDF <b>always add up correctly by eye</b>.</p>
+    <p><b>Trade-off</b>: the grand totals (carried-forward row) may differ by ~0.1–0.2 hr from the mathematically exact sum of full-precision values. We prioritise human-checkable consistency over theoretical precision.</p>
+    <p><b>Vertical consistency</b>: column totals (carried-forward row) are the <b>direct sum of the displayed row values</b> — no re-rounding. Add the Day cells down any column and you'll get the Day total. Same for Night and Instrument.</p>
+  </details>
+
+  <details class="faq-item">
+    <summary>How does cruise relief work — what are the 3-man / 4-man factors and the threshold?</summary>
+    <p>Cruise relief reduces the block hours you log to reflect only the time you're actually at the controls (rest in bunk doesn't count). The tool uses two <b>crew-composition factors</b>:</p>
+    <ul>
+      <li><b>3-man crew factor</b> — for sectors typically flown with 3 pilots (2 operating, 1 resting). Typical range: 0.55–0.65.</li>
+      <li><b>4-man crew factor</b> — for sectors typically flown with 4 pilots (2 operating, 2 resting). Typical range: 0.40–0.50.</li>
+    </ul>
+    <p>A <b>crossover threshold</b> (default 9.5 hr block time) decides which factor applies automatically: flights <b>below</b> the threshold get the 3-man factor; flights <b>at/above</b> get the 4-man factor. You can change the threshold to match your airline's rostering (e.g. 9.0, 10.0).</p>
+    <p><b>Per-flight override in preview:</b> The <b>Cruise relief</b> column lets you pick <b>Auto / 3-man / 4-man / Off</b> for each row individually. This handles edge cases like HKG–AKL (~9.5 hr, 3-man crew) where the automatic threshold would pick the wrong factor. Color coding: <b>thick left border</b> on the CR cell and affected hours (Day/Night/Instr) — <span style="border-left:4px solid #ff8f00;padding-left:8px">3-man = amber</span>, <span style="border-left:4px solid #2e7d32;padding-left:8px">4-man = dark green</span>, <span style="border-left:4px solid #c62828;padding-left:8px">Off = red</span>, <span style="border-left:4px solid #616161;padding-left:8px">Auto = gray</span>.</p>
+    <p><b>6–10 hr flights list:</b> In card 3, flights between 6–10 hr block time are shown with a dropdown (Auto/3-man/4-man/Off) so you can set defaults before preview. The preview table lets you fine-tune each row.</p>
+    <p><b>Flights under 6 hr</b> never get a factor (factor 1.0). <b>Flights over 8 hr</b> get a factor automatically (Auto mode). <b>6–8 hr flights</b> default to Off but you can enable a factor via the 6–10 hr list or preview.</p>
+  </details>
+
+</section>
+
+<!-- ===================== CAD 54 Crew Responsibility ===================== -->
+<section class="card" style="max-width:820px;margin:14px auto;padding:14px;">
+  <h2><span class="num">CAD 54</span> Crew responsibility</h2>
+  <p style="font-size:14px;line-height:1.6;color:#334155;">Crew are responsible for accurately recording their flying and simulator hours and ensuring the accuracy of their aircraft endorsements in accordance with requirements detailed in CAD 54, HKCAD Requirements Document, Pilot's Licences and Associated Ratings.</p>
+</section>
+
+<!-- ===================== CAD 54 Regulation reminders (always visible) ===================== -->
+<section class="card" style="max-width:820px;margin:14px auto;padding:14px;">
+  <h2><span class="num">CAD 54</span> Recording of Flight Time</h2>
+  <pre style="background:#f7f7f7;padding:12px;border-radius:6px;font-size:0.85rem;line-height:1.6;white-space:pre-wrap;font-family:inherit;">
+1. The Captain nominated as PIC can log the whole sector time as P1/PIC.
+2. FO / RQ / Second Officer upgrading as PF can log P1(U/S) only when accomplishing both takeoff and landing; otherwise P2. If crosswind (outside FO limits) prevents either takeoff or landing, time at the flying controls still counts as P1(U/S).
+3. FO as Pilot Monitoring can log P2 for time at the flying controls.
+4. Second Officer (Cruise Relief) can record P2X for time at the flying controls.
+Note: Time spent outside the control seat for rest purposes should not be recorded as flight time, except for the PIC.</pre>
+</section>
+
+
+<script>
+'use strict';
+var noJsEl=(typeof document!=='undefined')?document.getElementById('noJsBanner'):null; if(noJsEl && noJsEl.parentNode) noJsEl.parentNode.removeChild(noJsEl);
+// ============================================================================
+//  logbook.html — single-file, offline port of logbook2pdf.sh
+//  All logic (parsing, day/night, entries, summary, PDF builder) runs in the
+//  browser. No external libraries, no network.
+// ============================================================================
+
+// Helvetica / Helvetica-Bold glyph widths (per 1000 units, ASCII 32..126)
+const HW_REG=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const HW_BOLD=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+
+const TYPES=['A300','A320','A321','A333','A359','A35K','B738','B744','B748','B773ER','B777','PA-28'];
+const CUSTOM_TYPES=[];
+const ALL_TYPES=TYPES.concat(CUSTOM_TYPES);
+const CAPS=['P1','P1 U/S','P2','P2X','P/UT'];
+
+function textWidth(size, font, s){
+  const tbl = (font === 'F2') ? HW_BOLD : HW_REG;
+  let w = 0;
+  for (const ch of String(s)) {
+    const c = ch.codePointAt(0);
+    if (c >= 32 && c <= 126) w += tbl[c - 32]; else w += 556;
+  }
+  return w * size / 1000;
+}
+
+// ================= airport DB ===========================================
+// Keys: both ICAO and IATA codes. Values: {icao, lat, lon}
+const APT = {
+  // IATA -> {icao, lat, lon}  (ICAO entries also work as keys)
+  HKG:{icao:'VHHH',lat:22.308,lon:113.915},LHR:{icao:'EGLL',lat:51.470,lon:-0.462},
+  YVR:{icao:'CYVR',lat:49.194,lon:-123.184},LAX:{icao:'KLAX',lat:33.943,lon:-118.408},
+  SFO:{icao:'KSFO',lat:37.619,lon:-122.375},MXP:{icao:'LIMC',lat:45.636,lon:8.725},
+  FRA:{icao:'EDDF',lat:50.033,lon:8.570},SYD:{icao:'YSSY',lat:-33.940,lon:151.174},
+  MAN:{icao:'EGCC',lat:53.351,lon:-2.275},JFK:{icao:'KJFK',lat:40.641,lon:-73.779},
+  SIN:{icao:'WSSS',lat:1.354,lon:103.990},BKK:{icao:'VTBS',lat:13.690,lon:100.750},
+  DXB:{icao:'OMDB',lat:25.253,lon:55.365},LGW:{icao:'EGKK',lat:51.148,lon:-0.190},
+  CDG:{icao:'LFPG',lat:49.010,lon:2.550},AMS:{icao:'EHAM',lat:52.310,lon:4.770},
+  FCO:{icao:'LIRF',lat:41.804,lon:12.251},MUC:{icao:'EDDM',lat:48.354,lon:11.786},
+  IST:{icao:'LTFM',lat:41.275,lon:29.613},DEL:{icao:'VIDP',lat:28.556,lon:77.100},
+  BOM:{icao:'VABB',lat:19.089,lon:72.868},ICN:{icao:'RKSI',lat:37.460,lon:126.440},
+  NRT:{icao:'RJAA',lat:35.765,lon:140.386},
+  // Additional IATA/ICAO for better coverage
+  ZRH:{icao:'LSZH',lat:47.458,lon:8.553},GVA:{icao:'LSGG',lat:46.238,lon:6.109},
+  BSL:{icao:'LFSB',lat:47.597,lon:7.529},BRN:{icao:'LSZB',lat:46.914,lon:7.497},
+  LUG:{icao:'LSZA',lat:46.004,lon:8.910},SIR:{icao:'LSZR',lat:46.352,lon:7.822},
+  ACH:{icao:'LSZS',lat:47.222,lon:8.603},SMV:{icao:'LSZP',lat:46.102,lon:8.648},
+  MAD:{icao:'LEMD',lat:40.498,lon:-3.567},BCN:{icao:'LEBL',lat:41.297,lon:2.078},
+  FCO:{icao:'LIRF',lat:41.804,lon:12.251},MXP:{icao:'LIMC',lat:45.636,lon:8.725},
+  ROM:{icao:'LIRF',lat:41.804,lon:12.251},VCE:{icao:'LIPZ',lat:45.505,lon:12.351},
+  NAP:{icao:'LIRN',lat:40.886,lon:14.290},FLR:{icao:'LIRQ',lat:43.810,lon:11.205},
+  BGO:{icao:'ENBR',lat:60.293,lon:5.218},OSL:{icao:'ENGM',lat:60.194,lon:11.100},
+  SVG:{icao:'ENZV',lat:58.877,lon:5.635},TRD:{icao:'ENVA',lat:63.458,lon:10.924},
+  AAL:{icao:'EKYT',lat:57.092,lon:9.849},CPH:{icao:'EKCH',lat:55.618,lon:12.656},
+  ARN:{icao:'ESSA',lat:59.652,lon:17.919},GOT:{icao:'ESGG',lat:57.663,lon:12.279},
+  HEL:{icao:'EFHK',lat:60.317,lon:24.963},TLL:{icao:'EETN',lat:59.413,lon:24.833},
+  RIX:{icao:'EVRA',lat:56.923,lon:23.971},VNO:{icao:'EYVI',lat:54.634,lon:25.286},
+  WAW:{icao:'EPWA',lat:52.166,lon:20.967},KRK:{icao:'EPKK',lat:50.078,lon:19.784},
+  PRG:{icao:'LKPR',lat:50.101,lon:14.260},VIE:{icao:'LOWW',lat:48.110,lon:16.570},
+  BUD:{icao:'LHBP',lat:47.430,lon:19.260},OTP:{icao:'LROP',lat:44.571,lon:26.085},
+  SOF:{icao:'LBSF',lat:42.697,lon:23.408},BUH:{icao:'LROP',lat:44.571,lon:26.085},
+  ATH:{icao:'LGAV',lat:37.936,lon:23.947},THR:{icao:'OIII',lat:35.689,lon:51.313},
+  DXB:{icao:'OMDB',lat:25.253,lon:55.365},AUH:{icao:'OMAA',lat:24.433,lon:54.651},
+  DOH:{icao:'OTHH',lat:25.273,lon:51.608},BAH:{icao:'OBBI',lat:26.271,lon:50.633},
+  KWI:{icao:'OKBK',lat:29.227,lon:47.969},RUH:{icao:'OERK',lat:24.958,lon:46.699},
+  JED:{icao:'OEJN',lat:21.680,lon:39.157},MED:{icao:'OEMA',lat:24.553,lon:39.705},
+  CAI:{icao:'HECA',lat:30.122,lon:31.406},TUN:{icao:'DTTA',lat:36.851,lon:10.227},
+  CMN:{icao:'GMMN',lat:33.367,lon:-7.590},ALG:{icao:'DAAG',lat:36.691,lon:3.215},
+  TLV:{icao:'LLBG',lat:32.011,lon:34.887},AMM:{icao:'OJAI',lat:31.723,lon:35.993},
+  BEY:{icao:'OLBA',lat:33.825,lon:35.489},DAM:{icao:'OSDI',lat:33.412,lon:36.524},
+  KBL:{icao:'OAKB',lat:34.566,lon:69.212},KTM:{icao:'VNKT',lat:27.697,lon:85.359},
+  DAC:{icao:'VGHS',lat:23.843,lon:90.398},KHI:{icao:'OPKC',lat:24.907,lon:67.161},
+  ISB:{icao:'OPIS',lat:33.560,lon:72.841},LHE:{icao:'OPLA',lat:31.522,lon:74.404},
+  KTM:{icao:'VNKT',lat:27.697,lon:85.359},BKK:{icao:'VTBS',lat:13.690,lon:100.750},
+  HKT:{icao:'VTSP',lat:8.113,lon:98.306},CNX:{icao:'VTCC',lat:18.767,lon:98.963},
+  SGN:{icao:'VVTS',lat:10.819,lon:106.652},HAN:{icao:'VVNB',lat:21.221,lon:105.807},
+  DAD:{icao:'VVDN',lat:16.044,lon:108.199},PNH:{icao:'VDPP',lat:11.547,lon:104.844},
+  REP:{icao:'VDSR',lat:13.411,lon:103.813},VTE:{icao:'VLVT',lat:17.988,lon:102.563},
+  RGN:{icao:'VYYY',lat:16.907,lon:96.136},MDL:{icao:'VYMD',lat:21.702,lon:95.978},
+  KUL:{icao:'WMKK',lat:2.746,lon:101.709},PEN:{icao:'WMKP',lat:5.297,lon:100.277},
+  KCH:{icao:'WBGG',lat:1.485,lon:110.347},BKI:{icao:'WBKK',lat:5.937,lon:116.051},
+  SIN:{icao:'WSSS',lat:1.354,lon:103.990},CGK:{icao:'WIII',lat:-6.126,lon:106.656},
+  DPS:{icao:'WADD',lat:-8.748,lon:115.167},SUB:{icao:'WARR',lat:-7.380,lon:112.784},
+  KNO:{icao:'WIMM',lat:3.642,lon:98.885},PDG:{icao:'WIPT',lat:-0.787,lon:100.281},
+  MES:{icao:'WIMM',lat:3.642,lon:98.885},MNL:{icao:'RPLL',lat:14.509,lon:121.019},
+  CEB:{icao:'RPVM',lat:10.307,lon:123.979},DVO:{icao:'RPMD',lat:7.126,lon:125.647},
+  HKG:{icao:'VHHH',lat:22.308,lon:113.915},TPE:{icao:'RCTP',lat:25.078,lon:121.234},
+  KHH:{icao:'RCKH',lat:22.577,lon:120.350},TSA:{icao:'RCSS',lat:25.069,lon:121.552},
+  KIX:{icao:'RJBB',lat:34.436,lon:135.244},NRT:{icao:'RJAA',lat:35.765,lon:140.386},
+  HND:{icao:'RJTT',lat:35.553,lon:139.780},FUK:{icao:'RJFF',lat:33.586,lon:130.451},
+  CTS:{icao:'RJCC',lat:42.775,lon:141.692},OKA:{icao:'ROAH',lat:26.196,lon:127.646},
+  ICN:{icao:'RKSI',lat:37.460,lon:126.440},GMP:{icao:'RKSS',lat:37.558,lon:126.791},
+  PUS:{icao:'RKPK',lat:35.180,lon:128.938},CJU:{icao:'RKPC',lat:33.511,lon:126.493},
+  PEK:{icao:'ZBAA',lat:40.080,lon:116.585},PVG:{icao:'ZSPD',lat:31.144,lon:121.808},
+  CAN:{icao:'ZGGG',lat:23.392,lon:113.299},SZX:{icao:'ZGSZ',lat:22.639,lon:113.811},
+  CTU:{icao:'ZUUU',lat:30.578,lon:103.947},XIY:{icao:'ZLXY',lat:34.380,lon:108.754},
+  CKG:{icao:'ZUCK',lat:29.720,lon:106.642},KMG:{icao:'ZPPP',lat:24.992,lon:102.744},
+  WUH:{icao:'ZHHH',lat:30.784,lon:114.208},CSX:{icao:'ZGHA',lat:28.189,lon:113.220},
+  SHE:{icao:'ZYTX',lat:41.640,lon:123.483},DLC:{icao:'ZYTL',lat:38.966,lon:121.539},
+  XMN:{icao:'ZSAM',lat:24.544,lon:118.128},HAK:{icao:'ZJHK',lat:20.021,lon:110.349},
+  URU:{icao:'ZGOW',lat:27.201,lon:102.177},LXA:{icao:'ZULS',lat:29.298,lon:90.912},
+  SYD:{icao:'YSSY',lat:-33.940,lon:151.174},MEL:{icao:'YMML',lat:-37.673,lon:144.843},
+  BNE:{icao:'YBBN',lat:-27.384,lon:153.117},PER:{icao:'YPPH',lat:-31.940,lon:115.967},
+  ADL:{icao:'YPAD',lat:-34.945,lon:138.531},CBR:{icao:'YSCB',lat:-35.307,lon:149.195},
+  DRW:{icao:'YPDN',lat:-12.415,lon:130.877},AKL:{icao:'NZAA',lat:-37.008,lon:174.792},
+  WLG:{icao:'NZWN',lat:-41.327,lon:174.805},CHC:{icao:'NZCH',lat:-43.489,lon:172.532},
+  ZQN:{icao:'NZQN',lat:-45.022,lon:168.739},NAN:{icao:'NFFN',lat:-17.755,lon:177.443},
+  PPT:{icao:'NTAA',lat:-17.557,lon:-149.611},NOU:{icao:'NWWW',lat:-22.015,lon:166.213},
+  PAG:{icao:'NTGJ',lat:-15.987,lon:-171.747},APW:{icao:'NSFA',lat:-13.830,lon:-172.008},
+  TBU:{icao:'NFTF',lat:-21.241,lon:-175.147},VLI:{icao:'NVVV',lat:-17.699,lon:168.319},
+  HNL:{icao:'PHNL',lat:21.325,lon:-157.924},OGG:{icao:'PHOG',lat:20.899,lon:-156.430},
+  KOA:{icao:'PHKO',lat:19.739,lon:-156.045},LIH:{icao:'PHLI',lat:21.976,lon:-159.339},
+  ITM:{icao:'RJOO',lat:34.786,lon:135.438},KIX:{icao:'RJBB',lat:34.436,lon:135.244},
+  SDJ:{icao:'RJSS',lat:38.140,lon:140.917},FUK:{icao:'RJFF',lat:33.586,lon:130.451},
+  KIJ:{icao:'RJSK',lat:37.178,lon:138.365},SPK:{icao:'RJCC',lat:42.775,lon:141.692},
+  HIJ:{icao:'RJOA',lat:34.436,lon:132.919},OKA:{icao:'ROAH',lat:26.196,lon:127.646},
+  TYO:{icao:'RJTT',lat:35.553,lon:139.780},OSA:{icao:'RJBB',lat:34.436,lon:135.244},
+  NGO:{icao:'RJGG',lat:34.858,lon:136.805},FUK:{icao:'RJFF',lat:33.586,lon:130.451},
+  HKD:{icao:'RJCH',lat:41.770,lon:140.812},MMB:{icao:'RJCM',lat:43.884,lon:144.164},
+  CTS:{icao:'RJCC',lat:42.775,lon:141.692},TKS:{icao:'RJOS',lat:36.259,lon:140.116},
+  YGJ:{icao:'RJOH',lat:35.493,lon:133.236},IZO:{icao:'RJOI',lat:34.718,lon:139.381},
+  KMQ:{icao:'RJNK',lat:36.394,lon:136.406},OKJ:{icao:'RJOB',lat:34.757,lon:133.855},
+  TAK:{icao:'RJOT',lat:35.535,lon:137.181},TKT:{icao:'RJOS',lat:36.259,lon:140.116},
+  AXT:{icao:'RJSA',lat:35.557,lon:138.189},MSJ:{icao:'RJSM',lat:34.750,lon:138.316},
+  KUM:{icao:'RJFC',lat:32.803,lon:130.714},KOJ:{icao:'RJFK',lat:31.803,lon:130.719},
+  MYJ:{icao:'RJOY',lat:33.880,lon:131.158},NGS:{icao:'RJFU',lat:32.917,lon:129.914},
+  ASJ:{icao:'RJKA',lat:28.431,lon:129.712},KKX:{icao:'RJKK',lat:26.657,lon:127.892},
+  SHI:{icao:'RJOW',lat:32.076,lon:132.003},TNE:{icao:'RJFG',lat:30.445,lon:130.994},
+  KMI:{icao:'RJFM',lat:31.877,lon:131.449},OIT:{icao:'RJFO',lat:33.479,lon:131.737},
+  KMQ:{icao:'RJNK',lat:36.394,lon:136.406},HIJ:{icao:'RJOA',lat:34.436,lon:132.919},
+  // ICAO codes also as direct keys
+  VHHH:{icao:'VHHH',lat:22.308,lon:113.915},EGLL:{icao:'EGLL',lat:51.470,lon:-0.462},
+  CYVR:{icao:'CYVR',lat:49.194,lon:-123.184},KLAX:{icao:'KLAX',lat:33.943,lon:-118.408},
+  KSFO:{icao:'KSFO',lat:37.619,lon:-122.375},LIMC:{icao:'LIMC',lat:45.636,lon:8.725},
+  EDDF:{icao:'EDDF',lat:50.033,lon:8.570},YSSY:{icao:'YSSY',lat:-33.940,lon:151.174},
+  EGCC:{icao:'EGCC',lat:53.351,lon:-2.275},KJFK:{icao:'KJFK',lat:40.641,lon:-73.779},
+  WSSS:{icao:'WSSS',lat:1.354,lon:103.990},VTBS:{icao:'VTBS',lat:13.690,lon:100.750},
+  OMDB:{icao:'OMDB',lat:25.253,lon:55.365},EGKK:{icao:'EGKK',lat:51.148,lon:-0.190},
+  LFPG:{icao:'LFPG',lat:49.010,lon:2.550},EHAM:{icao:'EHAM',lat:52.310,lon:4.770},
+  LIRF:{icao:'LIRF',lat:41.804,lon:12.251},EDDM:{icao:'EDDM',lat:48.354,lon:11.786},
+  LTFM:{icao:'LTFM',lat:41.275,lon:29.613},VIDP:{icao:'VIDP',lat:28.556,lon:77.100},
+  VABB:{icao:'VABB',lat:19.089,lon:72.868},RKSI:{icao:'RKSI',lat:37.460,lon:126.440},
+  RJAA:{icao:'RJAA',lat:35.765,lon:140.386},LSZH:{icao:'LSZH',lat:47.458,lon:8.553},
+  LSGG:{icao:'LSGG',lat:46.238,lon:6.109},LFSB:{icao:'LFSB',lat:47.597,lon:7.529},
+  LSZB:{icao:'LSZB',lat:46.914,lon:7.497},LSZA:{icao:'LSZA',lat:46.004,lon:8.910},
+  LSZR:{icao:'LSZR',lat:46.352,lon:7.822},LSZS:{icao:'LSZS',lat:47.222,lon:8.603},
+  LSZP:{icao:'LSZP',lat:46.102,lon:8.648},LEMD:{icao:'LEMD',lat:40.498,lon:-3.567},
+  LEBL:{icao:'LEBL',lat:41.297,lon:2.078},LIPZ:{icao:'LIPZ',lat:45.505,lon:12.351},
+  LIRN:{icao:'LIRN',lat:40.886,lon:14.290},LIRQ:{icao:'LIRQ',lat:43.810,lon:11.205},
+  ENBR:{icao:'ENBR',lat:60.293,lon:5.218},ENGM:{icao:'ENGM',lat:60.194,lon:11.100},
+  ENZV:{icao:'ENZV',lat:58.877,lon:5.635},ENVA:{icao:'ENVA',lat:63.458,lon:10.924},
+  EKYT:{icao:'EKYT',lat:57.092,lon:9.849},EKCH:{icao:'EKCH',lat:55.618,lon:12.656},
+  ESSA:{icao:'ESSA',lat:59.652,lon:17.919},ESGG:{icao:'ESGG',lat:57.663,lon:12.279},
+  EFHK:{icao:'EFHK',lat:60.317,lon:24.963},EETN:{icao:'EETN',lat:59.413,lon:24.833},
+  EVRA:{icao:'EVRA',lat:56.923,lon:23.971},EYVI:{icao:'EYVI',lat:54.634,lon:25.286},
+  EPWA:{icao:'EPWA',lat:52.166,lon:20.967},EPKK:{icao:'EPKK',lat:50.078,lon:19.784},
+  LKPR:{icao:'LKPR',lat:50.101,lon:14.260},LOWW:{icao:'LOWW',lat:48.110,lon:16.570},
+  LHBP:{icao:'LHBP',lat:47.430,lon:19.260},LROP:{icao:'LROP',lat:44.571,lon:26.085},
+  LBSF:{icao:'LBSF',lat:42.697,lon:23.408},LGAV:{icao:'LGAV',lat:37.936,lon:23.947},
+  OIII:{icao:'OIII',lat:35.689,lon:51.313},OMAA:{icao:'OMAA',lat:24.433,lon:54.651},
+  OTHH:{icao:'OTHH',lat:25.273,lon:51.608},OBBI:{icao:'OBBI',lat:26.271,lon:50.633},
+  OKBK:{icao:'OKBK',lat:29.227,lon:47.969},OERK:{icao:'OERK',lat:24.958,lon:46.699},
+  OEJN:{icao:'OEJN',lat:21.680,lon:39.157},OEMA:{icao:'OEMA',lat:24.553,lon:39.705},
+  HECA:{icao:'HECA',lat:30.122,lon:31.406},DTTA:{icao:'DTTA',lat:36.851,lon:10.227},
+  GMMN:{icao:'GMMN',lat:33.367,lon:-7.590},DAAG:{icao:'DAAG',lat:36.691,lon:3.215},
+  LLBG:{icao:'LLBG',lat:32.011,lon:34.887},OJAI:{icao:'OJAI',lat:31.723,lon:35.993},
+  OLBA:{icao:'OLBA',lat:33.825,lon:35.489},OSDI:{icao:'OSDI',lat:33.412,lon:36.524},
+  OAKB:{icao:'OAKB',lat:34.566,lon:69.212},VNKT:{icao:'VNKT',lat:27.697,lon:85.359},
+  VGHS:{icao:'VGHS',lat:23.843,lon:90.398},OPKC:{icao:'OPKC',lat:24.907,lon:67.161},
+  OPIS:{icao:'OPIS',lat:33.560,lon:72.841},OPLA:{icao:'OPLA',lat:31.522,lon:74.404},
+  VTSP:{icao:'VTSP',lat:8.113,lon:98.306},VTCC:{icao:'VTCC',lat:18.767,lon:98.963},
+  VVTS:{icao:'VVTS',lat:10.819,lon:106.652},VVNB:{icao:'VVNB',lat:21.221,lon:105.807},
+  VVDN:{icao:'VVDN',lat:16.044,lon:108.199},VDPP:{icao:'VDPP',lat:11.547,lon:104.844},
+  VDSR:{icao:'VDSR',lat:13.411,lon:103.813},VLVT:{icao:'VLVT',lat:17.988,lon:102.563},
+  VYYY:{icao:'VYYY',lat:16.907,lon:96.136},VYMD:{icao:'VYMD',lat:21.702,lon:95.978},
+  WMKK:{icao:'WMKK',lat:2.746,lon:101.709},WMKP:{icao:'WMKP',lat:5.297,lon:100.277},
+  WBGG:{icao:'WBGG',lat:1.485,lon:110.347},WBKK:{icao:'WBKK',lat:5.937,lon:116.051},
+  WSSS:{icao:'WSSS',lat:1.354,lon:103.990},WIII:{icao:'WIII',lat:-6.126,lon:106.656},
+  WADD:{icao:'WADD',lat:-8.748,lon:115.167},WARR:{icao:'WARR',lat:-7.380,lon:112.784},
+  WIMM:{icao:'WIMM',lat:3.642,lon:98.885},WIPT:{icao:'WIPT',lat:-0.787,lon:100.281},
+  RPLL:{icao:'RPLL',lat:14.509,lon:121.019},RPVM:{icao:'RPVM',lat:10.307,lon:123.979},
+  RPMD:{icao:'RPMD',lat:7.126,lon:125.647},RCTP:{icao:'RCTP',lat:25.078,lon:121.234},
+  RCKH:{icao:'RCKH',lat:22.577,lon:120.350},RCSS:{icao:'RCSS',lat:25.069,lon:121.552},
+  RJBB:{icao:'RJBB',lat:34.436,lon:135.244},RJTT:{icao:'RJTT',lat:35.553,lon:139.780},
+  RJFF:{icao:'RJFF',lat:33.586,lon:130.451},RJCC:{icao:'RJCC',lat:42.775,lon:141.692},
+  ROAH:{icao:'ROAH',lat:26.196,lon:127.646},RJGG:{icao:'RJGG',lat:34.858,lon:136.805},
+  RJCH:{icao:'RJCH',lat:41.770,lon:140.812},RJCM:{icao:'RJCM',lat:43.884,lon:144.164},
+  RJOS:{icao:'RJOS',lat:36.259,lon:140.116},RJOH:{icao:'RJOH',lat:35.493,lon:133.236},
+  RJOI:{icao:'RJOI',lat:34.718,lon:139.381},RJNK:{icao:'RJNK',lat:36.394,lon:136.406},
+  RJOB:{icao:'RJOB',lat:34.757,lon:133.855},RJOT:{icao:'RJOT',lat:35.535,lon:137.181},
+  RJSA:{icao:'RJSA',lat:35.557,lon:138.189},RJSM:{icao:'RJSM',lat:34.750,lon:138.316},
+  RJFC:{icao:'RJFC',lat:32.803,lon:130.714},RJFK:{icao:'RJFK',lat:31.803,lon:130.719},
+  RJOY:{icao:'RJOY',lat:33.880,lon:131.158},RJFU:{icao:'RJFU',lat:32.917,lon:129.914},
+  RJKA:{icao:'RJKA',lat:28.431,lon:129.712},RJKK:{icao:'RJKK',lat:26.657,lon:127.892},
+  RJOW:{icao:'RJOW',lat:32.076,lon:132.003},RJFG:{icao:'RJFG',lat:30.445,lon:130.994},
+  RJFM:{icao:'RJFM',lat:31.877,lon:131.449},RJFO:{icao:'RJFO',lat:33.479,lon:131.737},
+  ZBAA:{icao:'ZBAA',lat:40.080,lon:116.585},ZSPD:{icao:'ZSPD',lat:31.144,lon:121.808},
+  ZGGG:{icao:'ZGGG',lat:23.392,lon:113.299},ZGSZ:{icao:'ZGSZ',lat:22.639,lon:113.811},
+  ZUUU:{icao:'ZUUU',lat:30.578,lon:103.947},ZLXY:{icao:'ZLXY',lat:34.380,lon:108.754},
+  ZUCK:{icao:'ZUCK',lat:29.720,lon:106.642},ZPPP:{icao:'ZPPP',lat:24.992,lon:102.744},
+  ZHHH:{icao:'ZHHH',lat:30.784,lon:114.208},ZGHA:{icao:'ZGHA',lat:28.189,lon:113.220},
+  ZYTX:{icao:'ZYTX',lat:41.640,lon:123.483},ZYTL:{icao:'ZYTL',lat:38.966,lon:121.539},
+  ZSAM:{icao:'ZSAM',lat:24.544,lon:118.128},ZJHK:{icao:'ZJHK',lat:20.021,lon:110.349},
+  ZGOW:{icao:'ZGOW',lat:27.201,lon:102.177},ZULS:{icao:'ZULS',lat:29.298,lon:90.912},
+  YMML:{icao:'YMML',lat:-37.673,lon:144.843},YBBN:{icao:'YBBN',lat:-27.384,lon:153.117},
+  YPPH:{icao:'YPPH',lat:-31.940,lon:115.967},YPAD:{icao:'YPAD',lat:-34.945,lon:138.531},
+  YSCB:{icao:'YSCB',lat:-35.307,lon:149.195},YPDN:{icao:'YPDN',lat:-12.415,lon:130.877},
+  NZAA:{icao:'NZAA',lat:-37.008,lon:174.792},NZWN:{icao:'NZWN',lat:-41.327,lon:174.805},
+  NZCH:{icao:'NZCH',lat:-43.489,lon:172.532},NZQN:{icao:'NZQN',lat:-45.022,lon:168.739},
+  NFFN:{icao:'NFFN',lat:-17.755,lon:177.443},NTAA:{icao:'NTAA',lat:-17.557,lon:-149.611},
+  NWWW:{icao:'NWWW',lat:-22.015,lon:166.213},NTGJ:{icao:'NTGJ',lat:-15.987,lon:-171.747},
+  NSFA:{icao:'NSFA',lat:-13.830,lon:-172.008},NFTF:{icao:'NFTF',lat:-21.241,lon:-175.147},
+  NVVV:{icao:'NVVV',lat:-17.699,lon:168.319},PHNL:{icao:'PHNL',lat:21.325,lon:-157.924},
+  PHOG:{icao:'PHOG',lat:20.899,lon:-156.430},PHKO:{icao:'PHKO',lat:19.739,lon:-156.045},
+  PHLI:{icao:'PHLI',lat:21.976,lon:-159.339},RJOO:{icao:'RJOO',lat:34.786,lon:135.438},
+  RJSS:{icao:'RJSS',lat:38.140,lon:140.917},RJSK:{icao:'RJSK',lat:37.178,lon:138.365},
+  VHHH:{icao:'VHHH',lat:22.308,lon:113.915}
+};
+function ap(i){ return APT[i] || { icao:String(i),lat:0,lon:0 }; }
+
+// ================= parse txt ============================================
+function hhmmToMin(s){ const p=String(s).split(':'); return +p[0]*60+ +p[1]; }
+function parseTxt(txt){
+  const lines=txt.split(/\r?\n/); const rows=[];
+  const simRe=/^(\d{4}\/\d{1,2}\/\d{1,2})\s{10,}([A-Z0-9]{2,4})\s+([A-Z][A-Z0-9-]+)\s+(\S+)\s*$/;
+  const timeTokRe=/^\d{1,2}:\d{2}(?:[+-]\d)?$/;
+  const tmin=(s)=>{
+    const m=String(s).match(/^(\d{1,2}):(\d{2})(?:([+-])(\d+))?$/);
+    if(!m) return NaN;
+    let v=+m[1]*60 + +m[2];
+    if(m[3]==='+') v += +m[4]*1440;
+    else if(m[3]==='-') v -= +m[4]*1440;
+    return v;
+  };
+  for(const ln of lines){
+    const L=ln.trimEnd(); if(!L) continue;
+    const m=L.match(simRe);
+    if(m){ rows.push({sim:true,date:m[1],type:m[2],reg:'',code:m[4]}); continue; }
+    if(!/^\d{4}\/\d{1,2}\/\d{1,2}\s/.test(L)) continue;
+    const tok=L.trim().split(/\s+/);
+    if(tok.length<8) continue;
+    // find the Block Time token (first hh:mm after the reg)
+    let ti=-1;
+    for(let k=2;k<tok.length;k++){ if(timeTokRe.test(tok[k])){ ti=k; break; } }
+    if(ti<3) continue;
+    const reg=tok[ti-1];
+    const sect=tok.slice(2,ti-1);
+    if(!sect.length) continue;
+    const from=sect[0], to=sect[1]||sect[0];
+    const date=tok[0], flt=tok[1];
+    if(!/^\d+$/.test(flt)) continue;
+    let i=ti;
+    const blockTok=tok[i++];                 // Block Time column (duration, hh:mm)
+    const times=[];
+    while(i<tok.length && timeTokRe.test(tok[i])) times.push(tok[i++]);
+    if(!times.length) continue;
+    // Tokens after Block Time are Off-Blk, Airborne, Landing, On-Blk.
+    // Ground returns may omit Airborne (and Landing), so use first as off and last as on.
+    const offRaw=times[0], onRaw=times[times.length-1];
+    const airborneRaw = times.length >= 3 ? times[1] : '';
+    const landingRaw = times.length >= 3 ? times[2] : '';
+    const off=tmin(offRaw), on=tmin(onRaw);
+    const airborne = airborneRaw ? tmin(airborneRaw) : NaN;
+    const landing = landingRaw ? tmin(landingRaw) : NaN;
+    const block=(on-off+1440)%1440 || (on===off?0:1440);
+    const offTxt=offRaw.replace(/[+-]\d$/,''), onTxt=onRaw.replace(/[+-]\d$/,'');
+    const airborneTxt = airborneRaw ? airborneRaw.replace(/[+-]\d$/,'') : '';
+    const landingTxt = landingRaw ? landingRaw.replace(/[+-]\d$/,'') : '';
+    const nums=[];
+    while(i<tok.length && /^\d+$/.test(tok[i])){ nums.push(+tok[i++]); }
+    let auto='';
+    if(i<tok.length && /^[YN]$/i.test(tok[i])) auto=tok[i++].toUpperCase();
+    const commander=tok.slice(i).join(' ').trim();
+    rows.push({sim:false,date,flt:'CX'+flt,from,to,reg,off,on,block,offTxt,onTxt,
+      airborne,landing,airborneTxt,landingTxt,
+      fromIcao:ap(from).icao,toIcao:ap(to).icao,toff:nums[0]||0,ldg:nums[1]||0,auto,commander});
+  }
+  return rows;
+}
+
+// Header info line (Period / Report Date) from the .txt, same look as script.
+function parseHeader(txt){
+  const l1=txt.match(/from\s+(\d{4})-(\d{2})-(\d{2})\s+to\s+(\d{4})-(\d{2})-(\d{2})/);
+  const rd=txt.match(/Report Date:\s*(\d{4})\/(\d{2})\/(\d{2})/);
+  const start=l1?`${l1[1]}/${l1[2]}/${l1[3]}`:'2025/09/01';
+  const rep=rd?`${rd[1]}/${rd[2]}/${rd[3]}`:'2026/12/17';
+  return `Period: ${start} - ${rep}   Report Date: ${rep}`;
+}
+
+// ================= almanac day/night ====================================
+function dayOfYear(y,m,d){ return Math.floor((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/86400000)+1; }
+function nightWindowUTC(lat,lon,n){
+  const g=2*Math.PI*(n-1)/365;
+  const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+  const dec=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+  const arg=(Math.sin(-0.833*Math.PI/180)-Math.sin(lat*Math.PI/180)*Math.sin(dec))/(Math.cos(lat*Math.PI/180)*Math.cos(dec));
+  let srRaw,ssRaw,polar=0;
+  if(arg>=1){polar=-1;srRaw=0;ssRaw=1440;}
+  else if(arg<=-1){polar=1;srRaw=720;ssRaw=720;}
+  else{const w=Math.acos(arg)*180/Math.PI; srRaw=720-4*lon-eq-4*w; ssRaw=720-4*lon-eq+4*w;}
+  return {sr:srRaw,ss:ssRaw,polar};
+}
+function overlapMin(a0,a1,b0,b1){ return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0)); }
+function dayNight(offMin,onMin,lat,lon,n){
+  const {sr,ss,polar}=nightWindowUTC(lat,lon,n);
+  const blockHr=(onMin>=offMin?onMin-offMin:onMin+1440-offMin)/60;
+  if(polar===1)return {day:blockHr,night:0};
+  if(polar===-1)return {day:0,night:blockHr};
+  const f0=offMin,f1=onMin>=offMin?onMin:onMin+1440;
+  let night=overlapMin(f0,f1,ss,sr+1440);
+  night=Math.max(night,overlapMin(f0,f1,ss-1440,sr));
+  night=Math.max(night,overlapMin(f0,f1,ss+1440,sr+2880));
+  const nh=night/60;
+  return {day:Math.max(0,blockHr-nh),night:Math.max(0,nh)};
+}
+function hrsMinTxt(hr){ const h=Math.floor(hr),m=Math.round((hr-h)*60); return h+'hr'+m+'min'; }
+function fmtDate(s){
+  const mm=String(s).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  if(!mm) return String(s);
+  const m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mi=+mm[2]; if(mi<1||mi>12) return String(s);
+  return `${mm[3]} ${m[mi-1]} ${mm[1]}`;
+}
+function normType(t){ return String(t) === '777' ? 'B777' : t; }
+function capIdx(c){
+  if(c==='P1')return 0;
+  if(c==='P1 U/S')return 1;
+  if(c==='P2'||c==='P2X')return 2;
+  return 3;
+}
+// rank + the .txt takeoff/landing columns -> capacity for this flight entry
+function capForFlight(cfg, r){
+  if(cfg.rank==='SO') return 'P2X';   // SO only does cruise relief — all SO flights are P2X
+  if(cfg.rank==='CN') return 'P1';    // Commander/PIC always logs P1 per regulation
+  // FO — under upgrade training, flights BEFORE the upgrade date use SO logic (P2X)
+  if(cfg.upTraining && cfg.upDate && r.date){
+    const p=String(r.date).split('/');
+    if(p.length===3){
+      const d=new Date(+p[0], +p[1]-1, +p[2]);
+      if(d < cfg.upDate) return 'P2X';
+    }
+  }
+  const hasToffAndLdg = (+r.toff > 0) && (+r.ldg > 0);
+  if(hasToffAndLdg) return 'P1 U/S';  // FO: both takeoff and landing → P1 U/S
+  return 'P2';                        // otherwise → P2
+}
+
+// ================= build entries ========================================
+// Round to 1dp in a way that preserves: displayed Day + displayed Night = displayed Instrument
+function r1(v){ return +((+v||0).toFixed(1)); }
+function splitConsistent(total, partA, partB){
+  // total, partA, partB are exact values where partA+partB=total
+  // Returns [roundedA, roundedB] where roundedA+roundedB = r1(total)
+  const rt = r1(total);
+  if(total === 0) return [0,0];
+  const a = partA/total * rt;
+  const b = partB/total * rt;
+  const ra = r1(a);
+  const rb = rt - ra;  // ensure sum equals rounded total
+  return [ra, rb];
+}
+
+function buildEntries(cfg, rows, n0){
+  return rows.map((r,i)=>{
+    if(r.sim){
+      const si=cfg.simInfo[i]||{cap:(/^(P|I8|IR)/i.test(r.code)?'P1 U/S':'P/UT'),reg:'CPA14'};
+      const dayCells=[0,0,0,0]; const nightCells=[0,0,0,0];
+      // Captain (CN): default simulator session = P1 with SELF as PIC; card-5 manual
+      // override (si.cap from the Operating capacity dropdown) is respected, and card-6
+      // preview edits apply on top via pvEdits.
+      const simCap = cfg.rank==='CN' ? (cfg.simInfo && cfg.simInfo[i] ? cfg.simInfo[i].cap : 'P1') : si.cap;
+      const simPic = cfg.rank==='CN' ? 'SELF' : '';
+      return {sim:true,date:r.date,type:normType(r.type),reg:si.reg,code:r.code,
+        fromIcao:'-',toIcao:'-',off:'',on:'',flt:'',jrny:'SIM',block:'',
+        dayCells, nightCells,
+        instr:2.0,simhr:4.0,tkoff:si.tkoff,ldg:si.ldg,auto:'',
+        remarks:`SIM SESSION Training type: ${r.code}`,
+        capacity:simCap, pic:simPic, self:cnSelfValue(cfg, i), cr:false};
+    }
+    const dep=ap(r.from); const dn=dayNight(r.off,r.on,dep.lat,dep.lon,n0);
+    const blockHr=r.block/60;
+    let crMode='off'; // 'auto' | '3m' | '4m' | 'off'
+    let fct=1;
+    if(cfg.cruise){
+      const forced = cfg.crForce && cfg.crForce[i];
+      if(forced){
+        crMode = forced; // '3m' | '4m' | 'off'
+        fct = (crMode==='3m' ? cfg.factor3M : crMode==='4m' ? cfg.factor4M : 1);
+      } else if(blockHr>8){
+        crMode = 'auto';
+        fct = (blockHr < cfg.crThreshold ? cfg.factor3M : cfg.factor4M);
+      } else if(blockHr>=6 && cfg.cr7 && cfg.cr7[i]){
+        crMode = cfg.cr7[i]; // '3m' | '4m' | 'off' from per-flight default
+        fct = (crMode==='3m' ? cfg.factor3M : crMode==='4m' ? cfg.factor4M : 1);
+      }
+    }
+    const cap=capForFlight(cfg, r);
+    const ci=capIdx(cap);
+    const dayCells=[0,0,0,0]; const nightCells=[0,0,0,0];
+    // Compute exact values
+    const exactDay = dn.day*fct;
+    const exactNight = dn.night*fct;
+    const exactInstr = blockHr*fct;  // = exactDay + exactNight
+    // Round consistently: displayed Day + displayed Night = displayed Instrument
+    const [rDay, rNight] = splitConsistent(exactInstr, exactDay, exactNight);
+    const rInstr = r1(exactInstr);
+    dayCells[ci] = rDay;
+    nightCells[ci] = rNight;
+    const eType = cfg.mixedFleet ? (cfg.perEntryType[i] || cfg.globalType) : cfg.globalType;
+    const off4=r.offTxt.replace(':',''), on4=r.onTxt.replace(':','');
+    const airborne4 = r.airborneTxt ? r.airborneTxt.replace(':','') : '';
+    const landing4 = r.landingTxt ? r.landingTxt.replace(':','') : '';
+    const hasFltTime = !isNaN(r.airborne) && !isNaN(r.landing);
+    const fltTimeHr = hasFltTime
+      ? ((r.landing >= r.airborne ? r.landing - r.airborne : r.landing + 1440 - r.airborne) / 60)
+      : 0;
+    const autoTag = `AUTOLAND ${r.auto}`.trim();
+    const fltTimeLine = hasFltTime
+      ? `\nflt time: ${airborne4.slice(0,2)}:${airborne4.slice(2)}z-${landing4.slice(0,2)}:${landing4.slice(2)}z ${hrsMinTxt(fltTimeHr)} ${autoTag}`
+      : `\n${autoTag}`;
+    return {sim:false,date:r.date,flt:r.flt,from:r.from,to:r.to,reg:r.reg,
+      fromIcao:r.fromIcao,toIcao:r.toIcao,type:eType,
+      off:off4,on:on4,
+      jrny:`${r.fromIcao}-${r.toIcao}\n${off4.slice(0,2)}:${off4.slice(2)}z-${on4.slice(0,2)}:${on4.slice(2)}z`,
+      block:blockHr,
+      dayCells, nightCells, cr:crMode, rawDay:dn.day, rawNight:dn.night,
+      instr:rInstr, simhr:0.0, tkoff:r.toff, ldg:r.ldg, auto:r.auto,
+      remarks:`${r.flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
+      capacity:cap, pic:cnPicValue(cfg, i, r.commander), self:cnSelfValue(cfg, i)};
+  });
+}
+
+// CN PIC override: when rank is CN and the user says they are the PIC of every
+// flight, the PIC column renders SELF and co-pilot is blank. If not, selected
+// entries keep their .txt commander as PIC; all others render SELF.
+function cnPicValue(cfg, i, commander){
+  if(cfg.rank!=='CN') return commander;
+  if(cfg.cnPicAll==='no' && cfg.cnPicNotSelf && cfg.cnPicNotSelf[i]) return commander;
+  return 'SELF';
+}
+function cnSelfValue(cfg, i){
+  if(cfg.rank!=='CN') return 'SELF';
+  return '';
+}
+// Build the "PIC ≠ SELF" selector list for CN rank (shown only when answer is No).
+function buildCnPicNotSelfList(){
+  const wrap=$('cnPicNotSelfWrap'), list=$('cnPicNotSelfList');
+  list.innerHTML='';
+  if(!$('cnPicCard') || wrap.hidden){ wrap.hidden=true; return; }
+  const rowsNotSim=rows.filter((r,i)=>!r.sim);
+  if(rowsNotSim.length===0){ wrap.hidden=true; return; }
+  wrap.hidden=false;
+  rows.forEach((r,i)=>{
+    if(r.sim) return;
+    const lab=document.createElement('label'); lab.className='entry-row'; lab.style.cursor='pointer';
+    const l=document.createElement('div'); l.className='ent-label';
+    l.innerHTML=`<b>${escHtml(fmtDate(r.date))}</b> · ${escHtml(r.flt)} · ${escHtml(r.from)}-${escHtml(r.to)} · ${(r.block/60).toFixed(1)} hr`;
+    const cb=document.createElement('input'); cb.type='checkbox'; cb.dataset.row=String(i);
+    cb.style.width='22px'; cb.style.height='22px'; cb.style.flex='0 0 auto';
+    lab.appendChild(l); lab.appendChild(cb);
+    list.appendChild(lab);
+  });
+}
+
+// ================= summary ==============================================
+function computeSummary(entries, cfg, sourceName){
+  const capOf=e=>e.capacity;
+  const capCount={};
+  entries.forEach(e=>{const c=capOf(e); capCount[c]=(capCount[c]||0)+1;});
+  const capList=Object.keys(capCount).map(c=>`${c} x${capCount[c]}`).join(', ');
+  const flights=entries.filter(e=>!e.sim);
+  const sims=entries.filter(e=>e.sim);
+  const totalBlock=flights.reduce((s,e)=>s+(e.block||0),0);
+  const totalSim=sims.reduce((s,e)=>s+(e.simhr||0),0);
+  const totalInstr=entries.reduce((s,e)=>s+(e.instr||0),0);
+  const p1Time=entries.reduce((s,e)=>{const c=capOf(e); if(c==='P1') return s+(e.dayCells[0]||0)+(e.nightCells[0]||0); return s;},0);
+  const p2xTime=entries.reduce((s,e)=>{const c=capOf(e); if(c==='P2'||c==='P2X') return s+(e.dayCells[2]||0)+(e.nightCells[2]||0); return s;},0);
+  const regCount={};
+  flights.forEach(e=>{ regCount[e.reg]=(regCount[e.reg]||0)+1; });
+  let topReg='-', topCount=0;
+  for(const reg in regCount){ if(regCount[reg]>topCount){ topCount=regCount[reg]; topReg=reg; } }
+  const topHours=topCount>0?flights.filter(e=>e.reg===topReg).reduce((s,e)=>s+(e.block||0),0):0;
+  const L=[];
+  L.push('============================================================');
+  L.push('  SUMMARY — what this app did');
+  L.push('============================================================');
+  L.push(`  Read ${sourceName}: ${entries.length} records = ${flights.length} flights + ${sims.length} simulator session(s).`);
+  L.push('  Computed block hours, split each flight into Day / Night using an');
+  L.push('  estimate of sunrise/sunset at the departure airport, and logged');
+  L.push('  all block hours as Instrument flying.');
+  L.push(`  Rank: ${cfg.rank}` + (cfg.mixedFleet ? '  (mixed fleet: aircraft type chosen per entry)' : `  (aircraft type: ${cfg.globalType} for all entries)`));
+  L.push(`  Capacity per entry: ${capList}`);
+  const fmtF=v=>(+v||0).toFixed(2);
+  if(cfg.cruise){
+    const crCount=flights.filter(e=>e.cr).length;
+    L.push(`  Cruise relief: on — Australian flight factor ${fmtF(cfg.factorAU)} (block < 9.5 hr), long-haul factor ${fmtF(cfg.factorLH)} (block >= 9.5 hr); applied to ${crCount} flight(s)`);
+  } else {
+    L.push('  Cruise relief: off — all block hours count in full (factor 1.0)');
+  }
+  L.push('');
+  L.push('  Totals:');
+  L.push(`    Total flight (block) time  : ${hrsMinTxt(totalBlock)}`);
+  L.push(`    Total simulator time       : ${hrsMinTxt(totalSim)}`);
+  L.push(`    Total instrument flying    : ${hrsMinTxt(totalInstr)}`);
+  L.push(`    P1 time                    : ${hrsMinTxt(p1Time)}`);
+  L.push(`    P2 / P2X time              : ${hrsMinTxt(p2xTime)}`);
+  L.push(`    Most flown registration    : ${topReg}  (${topCount} flight(s), ${hrsMinTxt(topHours)})`);
+  L.push('');
+  return L.join('\n');
+}
+
+// ================= PDF (A3 landscape) ===================================
+function buildPdf(entries, bf, infoStr){
+  const W=1190.55, H=841.89;   // A3 landscape
+  const COLS=[
+    {key:'date',   w:48, align:'c'},
+    {key:'type',   w:38, align:'c'},
+    {key:'reg',    w:46, align:'c'},
+    {key:'pic',    w:64, align:'l'},
+    {key:'self',   w:54, align:'c'},
+    {key:'cap',    w:56, align:'c'},
+    {key:'jrny',   w:148,align:'l'},
+    {key:'tkoff',  w:30, align:'c'},
+    {key:'ldg',    w:32, align:'c'},
+    {key:'d0',w:30,align:'r'},{key:'d1',w:34,align:'r'},{key:'d2',w:34,align:'r'},{key:'d3',w:30,align:'r'},
+    {key:'n0',w:30,align:'r'},{key:'n1',w:34,align:'r'},{key:'n2',w:34,align:'r'},{key:'n3',w:30,align:'r'},
+    {key:'instr',w:46, align:'r'},
+    {key:'sim',    w:44, align:'r'},
+    {key:'remarks',    w:200,align:'l'}];
+  const ROW_P=32, EPP=18;
+  const totalW=COLS.reduce((s,c)=>s+c.w,0);
+  const LM=(W-totalW)/2;
+  const xs=[LM];
+  COLS.forEach(c=>xs.push(xs[xs.length-1]+c.w));
+
+  function esc(s){ return String(s).replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)'); }
+  function fmt1(x){ return (parseFloat(x)||0).toFixed(1); }
+  function fmtInt(x){ return x===''||x==null||x===undefined?'':String(Math.round(x)); }
+
+  let content='';
+  function w(op){ content+=op+'\n'; }
+  function T(size,font,x,y,s,align,maxW){
+    s=String(s);
+    let sz=size;
+    let tw=textWidth(sz,font,s);
+    if(maxW && tw>maxW && tw>0){ sz=Math.max(4.5, sz*maxW/tw); tw=textWidth(sz,font,s); }
+    let xx=x;
+    if(align==='r') xx=x-tw;
+    else if(align==='c') xx=x-tw/2;
+    w(`BT /${font} ${sz.toFixed(2)} Tf 1 0 0 1 ${xx.toFixed(2)} ${y.toFixed(2)} Tm (${esc(s)}) Tj ET`);
+  }
+  // Multi-line text: split on \n, render each line at y, y-lineHeight, y-2*lineHeight...
+  // y is the baseline of the FIRST (top) line. Subsequent lines go DOWN (lower y).
+  // cellBottom (optional): bottom edge of the cell — if the lines would spill below
+  // it, the line height is compressed (and the font shrunk) so the text always
+  // stays inside its cell, no matter how many lines the user typed.
+  function Tml(size,font,x,y,s,align,maxW,lineHeight,cellBottom){
+    const lines=String(s).split('\n');
+    const n=lines.length;
+    let lh=lineHeight;
+    let baseSize=size;
+    if(cellBottom!==undefined && n>1){
+      const avail=y-cellBottom;
+      if((n-1)*lh > avail){
+        lh=Math.max(0.5, avail/(n-1));
+        if(lh < baseSize*0.95) baseSize=Math.max(1.2, lh*0.95);
+      }
+    }
+    lines.forEach((line,li)=>{
+      let sz=baseSize;
+      let tw=textWidth(sz,font,line);
+      if(maxW && tw>maxW && tw>0){ sz=Math.max(2, sz*maxW/tw); tw=textWidth(sz,font,line); }
+      let xx=x;
+      if(align==='r') xx=x-tw;
+      else if(align==='c') xx=x-tw/2;
+      const yy=y - li*lh;
+      w(`BT /${font} ${sz.toFixed(2)} Tf 1 0 0 1 ${xx.toFixed(2)} ${yy.toFixed(2)} Tm (${esc(line)}) Tj ET`);
+    });
+  }
+  function V(x,y1,y2){ w(`${x.toFixed(2)} ${y1.toFixed(2)} m ${x.toFixed(2)} ${y2.toFixed(2)} l S`); }
+  function Hl(y,x1,x2){ w(`${x1.toFixed(2)} ${y.toFixed(2)} m ${x2.toFixed(2)} ${y.toFixed(2)} l S`); }
+
+  const totalPages=Math.ceil(entries.length/EPP);
+
+  const title1Y=H-44;
+  const title2Y=H-64;
+  const infoY=H-84;
+  const tblTop=H-104;
+  const grpBot=tblTop-18;
+  const subBot=grpBot-24;
+  const bfBot=subBot-18;
+  const dataTop=bfBot;
+  const lastBot=dataTop-EPP*ROW_P;
+  const cfBot=lastBot-18;
+  const tblBot=cfBot;
+
+  let running={tkoff:bf.tkoff,ldg:bf.ldg,instr:bf.instr,sim:bf.sim,
+    day:[...bf.day],night:[...bf.night]};
+  const dayKeys=['d0','d1','d2','d3'];
+  const nightKeys=['n0','n1','n2','n3'];
+  const headerMerged=[0,1,2,3,4,5,6,7,8,17,18,19];
+  const subCols=[9,10,11,12,13,14,15,16];
+  const subLabels={9:'P1',10:'P1(U/S)',11:'P2/P2X',12:'P/UT',13:'P1',14:'P1(U/S)',15:'P2/P2X',16:'P/UT'};
+  const mergedLabels={
+    0:'Date',1:'Type',2:'Registration',3:'Pilot-in-command',
+    4:'Co-pilot or\nStudent',5:"Holder's\noperating\ncapacity",
+    6:'From -To\n(Dep) (Times) (Arr)',7:'Take-\noffs',8:'Landings',
+    17:'Instrument\nFlying',18:'Simulator\nTime',19:'Remarks'
+  };
+
+  function renderPage(pageEntries,pageNo,bfIn){
+    content='';
+    // opaque white page background: the iOS 26 PDF viewer paints its own dark
+    // background behind transparent pages, which makes black text unreadable
+    w(`1 g 0 0 ${W} ${H} re f 0 g`);
+    w('0.6 w');
+    w(`BT /F2 15 Tf 1 0 0 1 ${((W-textWidth(15,'F2','HONG KONG CIVIL AVIATION DEPARTMENT'))/2).toFixed(2)} ${title1Y.toFixed(2)} Tm (HONG KONG CIVIL AVIATION DEPARTMENT) Tj ET`);
+    w(`BT /F2 12 Tf 1 0 0 1 ${((W-textWidth(12,'F2','FORM 407  PERSONAL FLYING LOG BOOK'))/2).toFixed(2)} ${title2Y.toFixed(2)} Tm (FORM 407  PERSONAL FLYING LOG BOOK) Tj ET`);
+    w(`BT /F1 9 Tf 1 0 0 1 ${((W-textWidth(9,'F1',infoStr))/2).toFixed(2)} ${infoY.toFixed(2)} Tm (${esc(infoStr)}) Tj ET`);
+
+    // banded shading: light shade on odd rows (1st, 3rd, 5th, ...)
+    w('0.92 g');
+    for(let k=0;k<pageEntries.length;k+=2){
+      const yb=dataTop-(k+1)*ROW_P;
+      w(`${xs[0].toFixed(2)} ${yb.toFixed(2)} ${(xs[xs.length-1]-xs[0]).toFixed(2)} ${ROW_P.toFixed(2)} re f`);
+    }
+    w('0 g 0 G');
+
+    // vertical lines, segmented by band
+    const skipBfCf = (i) => (i>=1 && i<=5);
+    for(let i=0;i<xs.length;i++) V(xs[i], subBot, grpBot);
+    for(let i=0;i<xs.length;i++) if(!skipBfCf(i)) V(xs[i], bfBot, subBot);
+    for(let i=0;i<xs.length;i++) V(xs[i], lastBot, bfBot);
+    for(let i=0;i<xs.length;i++) if(!skipBfCf(i)) V(xs[i], cfBot, lastBot);
+    for(let i=0;i<xs.length;i++){
+      const insideDay=(i>=10&&i<=12), insideNight=(i>=14&&i<=16);
+      if(!insideDay && !insideNight) V(xs[i], grpBot, tblTop);
+    }
+
+    // horizontal lines
+    Hl(tblTop, xs[0], xs[xs.length-1]);
+    Hl(grpBot, xs[9], xs[17]);
+    Hl(subBot, xs[0], xs[xs.length-1]);
+    Hl(bfBot, xs[0], xs[xs.length-1]);
+    for(let k=1;k<=EPP;k++) Hl(dataTop-k*ROW_P, xs[0], xs[xs.length-1]);
+    Hl(tblBot, xs[0], xs[xs.length-1]);
+
+    // header: group labels
+    T(8,'F2',(xs[9]+xs[13])/2, grpBot+5, 'Day flying', 'c');
+    T(8,'F2',(xs[13]+xs[17])/2, grpBot+5, 'Night flying', 'c');
+
+    // header: merged labels
+    const hdrMid=(tblTop+subBot)/2;
+    headerMerged.forEach(ci=>{
+      const cx=xs[ci]+COLS[ci].w/2;
+      const lines=mergedLabels[ci].split('\n');
+      if(lines.length===1){
+        T(6.8,'F2',cx,hdrMid-2.5,lines[0],'c',COLS[ci].w-4);
+      } else if(lines.length===2){
+        T(6.8,'F2',cx,hdrMid+3.5,lines[0],'c',COLS[ci].w-4);
+        T(6.8,'F2',cx,hdrMid-8.5,lines[1],'c',COLS[ci].w-4);
+      } else {
+        T(6.8,'F2',cx,hdrMid+9.5,lines[0],'c',COLS[ci].w-4);
+        T(6.8,'F2',cx,hdrMid-1.5,lines[1],'c',COLS[ci].w-4);
+        T(6.8,'F2',cx,hdrMid-12.5,lines[2],'c',COLS[ci].w-4);
+      }
+    });
+    // header: sub-column labels
+    subCols.forEach(ci=>{
+      T(6.8,'F2',xs[ci]+COLS[ci].w/2, subBot+8, subLabels[ci], 'c', COLS[ci].w-2);
+    });
+
+    // brought-forward row
+    const bfBase=bfBot+6;
+    T(8,'F1',xs[0]+4,bfBase,'TOTALS BROUGHT FORWARD','l');
+    T(8,'F1',xs[7]+COLS[7].w/2,bfBase,fmtInt(bfIn.tkoff),'c');
+    T(8,'F1',xs[8]+COLS[8].w/2,bfBase,fmtInt(bfIn.ldg),'c');
+    dayKeys.forEach((k,di)=>{ const ci=9+di; T(8,'F1',xs[ci]+COLS[ci].w-3,bfBase,fmt1(bfIn.day[di]),'r'); });
+    nightKeys.forEach((k,di)=>{ const ci=13+di; T(8,'F1',xs[ci]+COLS[ci].w-3,bfBase,fmt1(bfIn.night[di]),'r'); });
+    T(8,'F1',xs[17]+COLS[17].w-3,bfBase,fmt1(bfIn.instr),'r');
+    T(8,'F1',xs[18]+COLS[18].w-3,bfBase,fmt1(bfIn.sim),'r');
+
+    // data rows
+    for(let k=0;k<pageEntries.length;k++){
+      const e=pageEntries[k];
+      const rowTop=dataTop-k*ROW_P;
+      const yUp=rowTop-11;
+      const yLo=rowTop-24;
+      T(8.5,'F1',xs[0]+COLS[0].w/2,yUp,fmtDate(e.date),'c',COLS[0].w-4);
+      T(8.5,'F1',xs[1]+COLS[1].w/2,yUp,e.type||'-','c',COLS[1].w-4);
+      T(8.5,'F1',xs[2]+COLS[2].w/2,yUp,e.reg||'-','c',COLS[2].w-4);
+      T(8.5,'F1',xs[3]+3,yUp,e.pic,'l',COLS[3].w-6);
+      T(8.5,'F1',xs[4]+COLS[4].w/2,yUp,e.self,'c',COLS[4].w-4);
+      T(8.5,'F1',xs[5]+COLS[5].w/2,yUp,e.capacity,'c',COLS[5].w-4);
+      Tml(8.5,'F1',xs[6]+3,yUp,e.jrny,'l',COLS[6].w-6,10,rowTop-ROW_P+3);
+      T(8.5,'F1',xs[7]+COLS[7].w/2,yUp,fmtInt(e.tkoff),'c',COLS[7].w-4);
+      T(8.5,'F1',xs[8]+COLS[8].w/2,yUp,fmtInt(e.ldg),'c',COLS[8].w-4);
+      dayKeys.forEach((kk,di)=>{
+        const ci=9+di; const v=e.dayCells[di]||0;
+        T(8.5,'F1',xs[ci]+COLS[ci].w-3,yUp,fmt1(v),'r',COLS[ci].w-4);
+      });
+      nightKeys.forEach((kk,di)=>{
+        const ci=13+di; const v=e.nightCells[di]||0;
+        T(8.5,'F1',xs[ci]+COLS[ci].w-3,yUp,fmt1(v),'r',COLS[ci].w-4);
+      });
+      T(8.5,'F1',xs[17]+COLS[17].w-3,yUp,fmt1(e.instr),'r',COLS[17].w-4);
+      T(8.5,'F1',xs[18]+COLS[18].w-3,yUp,fmt1(e.simhr),'r',COLS[18].w-4);
+      Tml(8,'F1',xs[19]+3,yUp,e.remarks,'l',COLS[19].w-6,10,rowTop-ROW_P+3);
+      // running totals — stored values are already pre-rounded and consistent.
+      // Sum directly without re-rounding.
+      running.tkoff+=+e.tkoff||0; running.ldg+=+e.ldg||0;
+      running.instr+=e.instr||0; running.sim+=e.simhr||0;
+      dayKeys.forEach((kk,di)=>{ running.day[di]+=e.dayCells[di]||0; });
+      nightKeys.forEach((kk,di)=>{ running.night[di]+=e.nightCells[di]||0; });
+    }
+
+    // carried-forward row
+    const cfBase=cfBot+6;
+    T(8,'F2',xs[0]+4,cfBase,'TOTALS CARRIED FORWARD','l');
+    T(8,'F2',xs[7]+COLS[7].w/2,cfBase,fmtInt(running.tkoff),'c');
+    T(8,'F2',xs[8]+COLS[8].w/2,cfBase,fmtInt(running.ldg),'c');
+    dayKeys.forEach((kk,di)=>{ const ci=9+di; T(8,'F2',xs[ci]+COLS[ci].w-3,cfBase,fmt1(running.day[di]),'r'); });
+    nightKeys.forEach((kk,di)=>{ const ci=13+di; T(8,'F2',xs[ci]+COLS[ci].w-3,cfBase,fmt1(running.night[di]),'r'); });
+    T(8,'F2',xs[17]+COLS[17].w-3,cfBase,fmt1(running.instr),'r');
+    T(8,'F2',xs[18]+COLS[18].w-3,cfBase,fmt1(running.sim),'r');
+
+    w(`BT /F1 8 Tf 1 0 0 1 ${((W-120)/2).toFixed(2)} 24 Tm (Page ${pageNo} of ${totalPages}) Tj ET`);
+    return {...running};
+  }
+
+  const chunks=[]; for(let i=0;i<entries.length;i+=EPP) chunks.push(entries.slice(i,i+EPP));
+  const N=totalPages;
+  const F1_OBJ=3+2*N, F2_OBJ=4+2*N;
+  const pageObjs=[],contentObjs=[],pageContents=[];
+  let carried={...bf};
+  chunks.forEach((ce,pi)=>{
+    carried=renderPage(ce,pi+1,carried);
+    pageContents.push(content);
+    contentObjs.push(3+2*pi); pageObjs.push(4+2*pi);
+  });
+
+  // assemble PDF (uncompressed streams: valid PDF, works offline, no zlib)
+  let out='%PDF-1.7\n'; const offsets=[];
+  function addObj(body){ offsets.push(out.length); out+=body; }
+  addObj(`1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`);
+  addObj(`2 0 obj\n<< /Type /Pages /Kids [${pageObjs.map(p=>p+' 0 R').join(' ')}] /Count ${N} >>\nendobj\n`);
+  pageContents.forEach((cnt,pi)=>{
+    const co=contentObjs[pi],po=pageObjs[pi];
+    addObj(`${co} 0 obj\n<< /Length ${cnt.length} >>\nstream\n${cnt}\nendstream\nendobj\n`);
+    addObj(`${po} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${F1_OBJ} 0 R /F2 ${F2_OBJ} 0 R >> >> /Contents ${co} 0 R >>\nendobj\n`);
+  });
+  addObj(`${F1_OBJ} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`);
+  addObj(`${F2_OBJ} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n`);
+  const xrefPos=out.length;
+  out+='xref\n0 '+(offsets.length+1)+'\n0000000000 65535 f \n';
+  offsets.forEach(o=>out+=''+String(o).padStart(10,'0')+' 00000 n \n');
+  out+=`trailer\n<< /Size ${offsets.length+1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  const bytes=new Uint8Array(out.length);
+  for(let i=0;i<out.length;i++) bytes[i]=out.charCodeAt(i)&0xFF;
+  return bytes;
+}
+
+// ================= DOM wiring ============================================
+function escHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+let rows=[], n0=0, infoStr='', sourceName='logbook.txt';
+let currentUrl=null, currentBlob=null, currentName='logbook.pdf';
+
+const $=id=>document.getElementById(id);
+window.addEventListener('error', function(ev){
+  try{
+    var e=$('parseInfo');
+    if(e){ e.hidden=false; e.className='info bad'; e.textContent='Script error: ' + (ev.message || 'unknown') + ' — reload the page; if it keeps happening, open logbook.html in a desktop browser.'; }
+  }catch(_){}
+});
+
+function makeSelect(options, value){
+  const s=document.createElement('select');
+  for(const o of options){
+    const op=document.createElement('option');
+    op.value=o; op.textContent=o;
+    if(o===value) op.selected=true;
+    s.appendChild(op);
+  }
+  return s;
+}
+
+function loadTxt(txt, name){
+  const rr=parseTxt(txt);
+  const infoEl=$('parseInfo');
+  if(!rr.length){
+    infoEl.hidden=false; infoEl.className='info bad';
+    infoEl.textContent='No parseable rows found in that file. Check that it is the merged logbook .txt export.';
+    $('form').hidden=true;
+    return;
+  }
+  rows=rr;
+  sourceName=name||sourceName;
+  const d0=rows[0].date;
+  n0=dayOfYear(+d0.slice(0,4), +d0.slice(5,7), +d0.slice(8,10));
+  infoStr=parseHeader(txt);
+  const nSims=rows.filter(r=>r.sim).length;
+  const nFlights=rows.length-nSims;
+  infoEl.hidden=false; infoEl.className='info';
+  infoEl.textContent=`Parsed ${rows.length} records = ${nFlights} flights + ${nSims} simulator session(s).`;
+  buildLists();
+  pvEdits={}; pvDeleted={}; pvCr={}; $('previewCard').hidden=false; $('resultCard').hidden=true; rebuildPreview();
+  $('form').hidden=false;
+  $('resultCard').hidden=true;
+  $('form').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function renderSimList(){
+  const simWrap=$('simList');
+  simWrap.innerHTML='';
+  const simIndexes=rows.map((r,i)=>r.sim?i:-1).filter(i=>i>=0);
+  $('simCard').hidden=simIndexes.length===0;
+  simIndexes.forEach(i=>{
+    const r=rows[i];
+    // Captain (CN): simulator session defaults to P1 with SELF as PIC —
+    // keeps card 5 in sync with card 6 preview.
+    const defCap = $('rank').value === 'CN' ? 'P1' : (/^(P|I8|IR)/i.test(r.code) ? 'P1 U/S' : 'P/UT');
+    const div=document.createElement('div'); div.className='sim-row'; div.dataset.row=String(i);
+    const head=document.createElement('div'); head.className='sim-head';
+    head.textContent=`${fmtDate(r.date)} · type ${normType(r.type)} · training code ${r.code}`;
+    const fields=document.createElement('div'); fields.className='sim-fields';
+    const f1=document.createElement('div'); f1.className='field';
+    const s1=document.createElement('span'); s1.textContent='Operating capacity';
+    f1.appendChild(s1); f1.appendChild(makeSelect(CAPS,defCap));
+    const f2=document.createElement('div'); f2.className='field';
+    const s2=document.createElement('span'); s2.textContent='Simulator no. (CPAxx)';
+    const inp=document.createElement('input'); inp.type='number'; inp.value='14'; inp.min='0'; inp.inputMode='numeric';
+    f2.appendChild(s2); f2.appendChild(inp);
+    fields.appendChild(f1); fields.appendChild(f2);
+    div.appendChild(head); div.appendChild(fields);
+    simWrap.appendChild(div);
+  });
+}
+function buildLists(){
+  // per-entry aircraft type list
+  const wrap=$('perEntryList');
+  wrap.innerHTML='';
+  rows.forEach((r,i)=>{
+    if(r.sim) return;
+    const div=document.createElement('div'); div.className='entry-row';
+    const lab=document.createElement('div'); lab.className='ent-label';
+    lab.innerHTML=`<b>${escHtml(fmtDate(r.date))}</b> · ${escHtml(r.flt)} · ${escHtml(r.from)}-${escHtml(r.to)} · ${escHtml(r.reg)}`;
+    const sel=makeSelect(ALL_TYPES,'B777'); sel.dataset.entry=String(i);
+    div.appendChild(lab); div.appendChild(sel);
+    wrap.appendChild(div);
+  });
+  // simulator session list
+  renderSimList();
+  // 6–10 hr flights: choose default cruise relief factor per flight (preview lets you override per row)
+  const cr7Wrap=$('cr7Wrap'), cr7List=$('cr7List');
+  cr7List.innerHTML='';
+  const band=rows.map((r,i)=>({r,i})).filter(o=>!o.r.sim && o.r.block/60>=6 && o.r.block/60<=10);
+  cr7Wrap.hidden=band.length===0;
+  const crOptions=[['auto','Auto (threshold)'],['3m','3-man crew'],['4m','4-man crew'],['off','Off (factor 1.0)']];
+  band.forEach(o=>{
+    const r=o.r, blk=r.block/60;
+    const div=document.createElement('div'); div.className='entry-row';
+    const l=document.createElement('div'); l.className='ent-label';
+    l.innerHTML=`<b>${escHtml(fmtDate(r.date))}</b> · ${escHtml(r.flt)} · ${escHtml(r.from)}-${escHtml(r.to)} · ${blk.toFixed(1)} hr`;
+    const sel=document.createElement('select'); sel.dataset.row=String(o.i); sel.style.marginLeft='8px'; sel.style.minWidth='160px';
+    crOptions.forEach(([val,label])=>{ const op=document.createElement('option'); op.value=val; op.textContent=label; sel.appendChild(op); });
+    div.appendChild(l); div.appendChild(sel);
+    cr7List.appendChild(div);
+  });
+}
+
+function readFile(f){
+  sourceName=f.name||'logbook.txt';
+  const r=new FileReader();
+  r.onload=()=>loadTxt(String(r.result), sourceName);
+  r.onerror=()=>{ const e=$('parseInfo'); e.hidden=false; e.className='info bad'; e.textContent='Could not read that file.'; };
+  r.readAsText(f);
+}
+
+function numVal(id){ return parseFloat($(id).value||'0')||0; }
+
+// ---- event wiring ----
+$('txtFile').addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); });
+$('usePaste').addEventListener('click', ()=>{
+  const infoEl=$('parseInfo');
+  try{
+    const t=$('pasteArea').value;
+    if(!t || !t.trim()){
+      infoEl.hidden=false; infoEl.className='info bad';
+      infoEl.textContent='Paste the logbook .txt text into the box first, then tap "Use pasted text" again.';
+      return;
+    }
+    sourceName='logbook.txt';
+    loadTxt(t, sourceName);
+  }catch(err){
+    infoEl.hidden=false; infoEl.className='info bad';
+    infoEl.textContent='Could not read the pasted text: ' + (err && err.message ? err.message : err);
+  }
+});
+(function(){
+  const drop=$('fileDrop');
+  ['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('drag'); }));
+  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('drag'); }));
+  drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) readFile(f); });
+})();
+document.querySelectorAll('input[name=mixed]').forEach(r=>r.addEventListener('change', ()=>{
+  const mixed=document.querySelector('input[name=mixed]:checked').value==='yes';
+  $('singleTypeWrap').hidden=mixed;
+  $('mixedWrap').hidden=!mixed;
+}));
+$('bulkType').addEventListener('change', e=>{
+  const v=e.target.value; if(!v) return;
+  document.querySelectorAll('#perEntryList select').forEach(s=>{ s.value=v; });
+  e.target.value='';
+});
+function updateFactorPreview(){
+  const raw=String($('factor3M').value||'').trim();
+  const v=parseFloat(raw);
+  const ok=/^[0-9](\.[0-9]+)?$/.test(raw) && !isNaN(v);
+  const vv=ok?Math.min(1,Math.max(0,v)):null;
+  $('factor3MNote').textContent = vv==null ? 'Enter a factor between 0 and 1. Suggested: 0.55–0.65.' : `3-man crew factor: logs ${(vv*100).toFixed(0)}% of block time — e.g. a 9 hr sector becomes ${(9*vv).toFixed(2)} hr. Suggested: 0.55–0.65 for sectors ~8–10 hr.`;
+  const raw2=String($('factor4M').value||'').trim();
+  const v2=parseFloat(raw2);
+  const ok2=/^[0-9](\.[0-9]+)?$/.test(raw2) && !isNaN(v2);
+  const vv2=ok2?Math.min(1,Math.max(0,v2)):null;
+  $('factor4MNote').textContent = vv2==null ? 'Enter a factor between 0 and 1. Suggested: 0.40–0.50.' : `4-man crew factor: logs ${(vv2*100).toFixed(0)}% of block time — e.g. a 12 hr sector becomes ${(12*vv2).toFixed(2)} hr. Suggested: 0.40–0.50 for sectors ~10–14 hr.`;
+  const thrRaw=String($('crThreshold').value||'').trim();
+  const thr=parseFloat(thrRaw);
+  const thrOk=!isNaN(thr) && thr>0 && thr<=24;
+  if(!thrOk) $('crThreshold').style.borderColor='#ef4444'; else $('crThreshold').style.borderColor='';
+}
+$('cruise').addEventListener('change', e=>{ $('factorWrap').hidden=e.target.value!=='yes'; updateFactorPreview(); });
+$('factor3M').addEventListener('input', updateFactorPreview);
+$('factor4M').addEventListener('input', updateFactorPreview);
+$('crThreshold').addEventListener('input', updateFactorPreview);
+
+// ================= preview / manual edit / delete =======================
+let pvEntries=[], pvEdits={}, pvDeleted={}, pvCr={}, pvManual=[], pvNextManualId=-1;
+
+function readFactorVal(id){
+  const raw=String($(id).value||'').trim();
+  if(!/^[0-9](\.[0-9]+)?$/.test(raw)) return 1;
+  let v=parseFloat(raw); if(isNaN(v)) return 1; if(v<0)v=0; if(v>1)v=1; return v;
+}
+function readCfg(){
+  const rank=$('rank').value;
+  const mixedFleet=document.querySelector('input[name=mixed]:checked').value==='yes';
+  let globalType=$('globalType').value;
+  const perEntryType={};
+  if(mixedFleet){
+    document.querySelectorAll('#perEntryList .entry-row').forEach(row=>{
+      const sel=row.querySelector('select');
+      perEntryType[+sel.dataset.entry]=sel.value;
+    });
+  }
+  const cruise=$('cruise').value==='yes';
+  const crThreshold=readFactorVal('crThreshold');
+  const factor3M=readFactorVal('factor3M');
+  const factor4M=readFactorVal('factor4M');
+  const cr7={};
+  document.querySelectorAll('#cr7List select').forEach(sel=>{
+    if(sel.value!=='auto') cr7[+sel.dataset.row]=sel.value; // '3m' | '4m' | 'off'
+  });
+  const cnPicAll=document.querySelector('input[name=cnPicAll]:checked');
+  const cnPicAllVal = cnPicAll ? cnPicAll.value : 'yes';
+  const cnPicNotSelf={};
+  document.querySelectorAll('#cnPicNotSelfList input[type=checkbox]').forEach(cb=>{ if(cb.checked) cnPicNotSelf[+cb.dataset.row]=true; });
+  const upTrainingPara=document.querySelector('input[name=foUpgradeTraining]:checked');
+  const upTraining=!!(upTrainingPara && upTrainingPara.value==='yes');
+  const upDateInput=$('foUpgradeDate');
+  const upDateStr = upDateInput ? String(upDateInput.value||'') : '';
+  let upDate=null;
+  if(upDateStr){
+    const p=upDateStr.split('-');
+    if(p.length===3) upDate=new Date(+p[0], +p[1]-1, +p[2]);
+  }
+  const simInfo={};
+  document.querySelectorAll('#simList .sim-row').forEach(row=>{
+    const i=+row.dataset.row;
+    const cap=row.querySelector('select').value;
+    const num=String(row.querySelector('input').value||'').replace(/[^0-9]/g,'')||'14';
+    simInfo[i]={cap, reg:'CPA'+num};
+  });
+  return {rank, mixedFleet, globalType, perEntryType, cruise, crThreshold, factor3M, factor4M, cr7, cnPicAll: cnPicAllVal, cnPicNotSelf, simInfo, upTraining, upDate};
+}
+function readBf(){
+  return {
+    tkoff: parseInt($('bf_tkoff').value||'0',10)||0,
+    ldg:   parseInt($('bf_ldg').value||'0',10)||0,
+    day:   [numVal('bf_d0'),numVal('bf_d1'),numVal('bf_d2'),numVal('bf_d3')],
+    night: [numVal('bf_n0'),numVal('bf_n1'),numVal('bf_n2'),numVal('bf_n3')],
+    instr: numVal('bf_instr'),
+    sim:   numVal('bf_sim'),
+  };
+}
+function getPvField(e,f){
+  if(/^d[0-3]$/.test(f)) return e.dayCells[+f[1]]||0;
+  if(/^n[0-3]$/.test(f)) return e.nightCells[+f[1]]||0;
+  const v=e[f]; return v==null?'':v;
+}
+function setPvField(e,f,v){
+  if(/^d[0-3]$/.test(f)){ e.dayCells[+f[1]]=v; return; }
+  if(/^n[0-3]$/.test(f)){ e.nightCells[+f[1]]=v; return; }
+  e[f]=v;
+}
+function pvInVal(e,f){
+  const v=getPvField(e,f);
+  if(/^[dn][0-3]$/.test(f) || f==='instr' || f==='simhr') return (parseFloat(v)||0).toFixed(1);
+  if(f==='block') return v===''||v==null ? '' : (parseFloat(v)||0).toFixed(2);
+  return String(v==null?'':v);
+}
+function rebuildPreview(){
+  if(!rows.length) return;
+  buildCnPicNotSelfList();
+  const cfg=readCfg(); cfg.crForce=pvCr;
+  const base=buildEntries(cfg, rows, n0);
+  pvEntries=[];
+  base.forEach((e,i)=>{
+    if(pvDeleted[i]) return;
+    const ed=pvEdits[i];
+    if(ed){ for(const k in ed) setPvField(e,k,ed[k]); }
+    e._idx=i;
+    pvEntries.push(e);
+  });
+  // insert manually added flight entries at their anchor positions
+  pvManual.forEach(m=>{
+    if(m._after==null){ pvEntries.push(m); return; }
+    const pos=pvEntries.findIndex(x=>x._idx===m._after);
+    if(pos>=0) pvEntries.splice(pos+1,0,m); else pvEntries.push(m);
+  });
+  renderPreview();
+}
+function insertManualEntry(afterIdx){
+  const cfg=readCfg();
+  const id=pvNextManualId--;
+  const e={
+    _manual:true, _idx:id, _after:afterIdx,
+    sim:false, date:'', flt:'', from:'', to:'', reg:'',
+    type: cfg.mixedFleet ? (cfg.perEntryType[afterIdx]||cfg.globalType) : cfg.globalType,
+    pic: cnPicValue(cfg, id, ''), self: cnSelfValue(cfg, id),
+    capacity: cfg.rank==='CN' ? 'P1' : (cfg.rank==='SO' ? 'P2X' : 'P2'),
+    jrny:'', block:'', off:'', on:'', offTxt:'', onTxt:'',
+    dayCells:[0,0,0,0], nightCells:[0,0,0,0], cr:'auto', rawDay:0, rawNight:0,
+    instr:0, simhr:0, tkoff:'', ldg:'', auto:'', remarks:''
+  };
+  pvManual.push(e);
+  rebuildPreview();
+}
+// CR mode color coding - Option D: no bg, thick left border
+function crModeStyle(mode){
+  if(mode==='3m') return {bg:'transparent', border:'#ff8f00'}; // amber
+  if(mode==='4m') return {bg:'transparent', border:'#2e7d32'}; // dark green
+  if(mode==='off') return {bg:'transparent', border:'#c62828'}; // red
+  return {bg:'transparent', border:'#616161'}; // auto - gray
+}
+
+function renderPreview(){
+  const body=$('pvBody');
+  body.innerHTML='';
+  const cfg=readCfg();
+  pvEntries.forEach((e,rowNo)=>{
+    const tr=document.createElement('tr');
+    if(rowNo%2===0) tr.className='shade';
+    const tdDel=document.createElement('td'); tdDel.className='del';
+    const bIns=document.createElement('button'); bIns.type='button'; bIns.className='ins'; bIns.textContent='＋'; bIns.title='Insert a new flight entry below this row'; bIns.dataset.ins=String(e._idx);
+    const b=document.createElement('button'); b.type='button'; b.textContent='✕'; b.title='Delete this entry'; b.dataset.del=String(e._idx);
+    tdDel.appendChild(bIns); tdDel.appendChild(b); tr.appendChild(tdDel);
+    const tdNo=document.createElement('td'); tdNo.className='idx'; tdNo.textContent=String(rowNo+1); tr.appendChild(tdNo);
+    const add=(f,cls)=>{
+      const td=document.createElement('td');
+      let inp;
+      if(f==='remarks' || f==='jrny'){
+        inp=document.createElement('textarea');
+        inp.dataset.idx=String(e._idx);
+        inp.dataset.f=f;
+        inp.value=pvInVal(e,f);
+        inp.style.width='100%';
+        inp.style.minHeight='44px';
+        inp.style.resize='vertical';
+      } else {
+        inp=document.createElement('input'); inp.type='text';
+        inp.dataset.idx=String(e._idx); inp.dataset.f=f; inp.value=pvInVal(e,f);
+        if(/^(block|tkoff|ldg|d[0-3]|n[0-3]|instr|simhr)$/.test(f)) inp.inputMode='decimal';
+        if(cls) inp.className=cls;
+      }
+      td.appendChild(inp); tr.appendChild(td);
+    };
+    add('date'); add('type'); add('reg'); add('pic','l'); add('self');
+    const tdCap=document.createElement('td');
+    const sel=document.createElement('select'); sel.dataset.idx=String(e._idx); sel.dataset.f='capacity';
+    CAPS.forEach(c=>{ const op=document.createElement('option'); op.value=c; op.textContent=c; if(c===e.capacity) op.selected=true; sel.appendChild(op); });
+    tdCap.appendChild(sel); tr.appendChild(tdCap);
+    add('jrny','l'); add('block');
+    const tdCr=document.createElement('td');
+    if(e.sim || e._manual || !cfg.cruise){
+      tdCr.textContent='—';
+    } else {
+      const selCr=document.createElement('select'); selCr.dataset.idx=String(e._idx); selCr.dataset.f='cr';
+      const crOptions=[['auto','Auto'],['3m','3-man'],['4m','4-man'],['off','Off']];
+      crOptions.forEach(([val,label])=>{
+        const op=document.createElement('option'); op.value=val; op.textContent=label;
+        op.selected = (e.cr===val);
+        selCr.appendChild(op);
+      });
+      const blk=+e.block||0;
+      const titles={'auto':`Auto: ${blk < cfg.crThreshold ? '3-man' : '4-man'} factor (threshold ${cfg.crThreshold}hr)`,'3m':'3-man crew factor','4m':'4-man crew factor','off':'No factor (1.0)'};
+      selCr.title=titles[e.cr]||'';
+      tdCr.appendChild(selCr);
+      // Color code the CR cell - thick left border
+      const style=crModeStyle(e.cr);
+      tdCr.style.backgroundColor='transparent';
+      tdCr.style.borderLeft=`4px solid ${style.border}`;
+    }
+    tr.appendChild(tdCr);
+    // Color code the affected cells (instr, day, night) - thick left border
+    const affectedStyle=crModeStyle(e.cr);
+    const affectedFields=['instr','d0','d1','d2','d3','n0','n1','n2','n3'];
+    affectedFields.forEach(f=>{
+      const inp=tr.querySelector(`[data-idx="${e._idx}"][data-f="${f}"]`);
+      if(inp){
+        inp.style.backgroundColor='transparent';
+        inp.style.borderLeft=`3px solid ${affectedStyle.border}`;
+      }
+    });
+    add('tkoff'); add('ldg');
+    ['d0','d1','d2','d3','n0','n1','n2','n3'].forEach(f=>add(f));
+    add('instr'); add('simhr'); add('remarks','textarea');
+    body.appendChild(tr);
+  });
+  updatePreviewTotals();
+}
+function pvTotals(){
+  const bf=readBf();
+  // Stored values are already pre-rounded and consistent (Day+Night=Instr per row).
+  // Sum directly without re-rounding.
+  const t={tkoff:bf.tkoff,ldg:bf.ldg,instr:bf.instr,sim:bf.sim,day:[...bf.day],night:[...bf.night]};
+  pvEntries.forEach(e=>{
+    t.tkoff+=(+e.tkoff||0); t.ldg+=(+e.ldg||0); t.instr+=e.instr||0; t.sim+=e.simhr||0;
+    for(let d=0;d<4;d++){ t.day[d]+=e.dayCells[d]||0; t.night[d]+=e.nightCells[d]||0; }
+  });
+  return {bf,t};
+}
+function updatePreviewTotals(){
+  if(!rows.length) return;
+  const {bf,t}=pvTotals();
+  const fI=v=>String(Math.round(+v||0));
+  const f1=v=>(+v||0).toFixed(1);
+  const rowsT=[
+    ['TOTALS BROUGHT FORWARD', fI(bf.tkoff), fI(bf.ldg), ...bf.day.map(f1), ...bf.night.map(f1), f1(bf.instr), f1(bf.sim)],
+    ['TOTALS CARRIED FORWARD', fI(t.tkoff), fI(t.ldg), ...t.day.map(f1), ...t.night.map(f1), f1(t.instr), f1(t.sim)],
+  ];
+  const foot=$('pvFoot'); foot.innerHTML='';
+  rowsT.forEach(r=>{
+    const tr=document.createElement('tr'); tr.className='tot';
+    const td=document.createElement('td'); td.colSpan=11; td.className='l'; td.textContent=r[0]; tr.appendChild(td);
+    for(let k=1;k<r.length;k++){ const c=document.createElement('td'); c.textContent=r[k]; tr.appendChild(c); }
+    tr.appendChild(document.createElement('td'));
+    foot.appendChild(tr);
+  });
+  $('pvCount').textContent=`${pvEntries.length} entr${pvEntries.length===1?'y':'ies'}`;
+  const nEdit=new Set([...Object.keys(pvEdits), ...Object.keys(pvCr)]).size, nDel=Object.keys(pvDeleted).length;
+  $('pvEdited').textContent=(nEdit||nDel)?`· ${nEdit} edited row${nEdit===1?'':'s'}, ${nDel} deleted — totals include your changes.`:'· no manual edits';
+}
+function pvSetFromInput(inp){
+  const idx=+inp.dataset.idx, f=inp.dataset.f;
+  if(f==='cr') return;
+  const e=pvEntries.find(x=>x._idx===idx); if(!e) return;
+  let v;
+  if(f==='capacity') v=inp.value;
+  else if(/^(block|tkoff|ldg|d[0-3]|n[0-3]|instr|simhr)$/.test(f)){
+    const raw=String(inp.value).trim();
+    if(raw==='') v=(f==='tkoff'||f==='ldg')?'':0;
+    else { const x=parseFloat(raw); v=isNaN(x)?0:x; }
+  }
+  else v=inp.value;
+  setPvField(e,f,v);
+  (pvEdits[idx]=pvEdits[idx]||{})[f]=v;
+  updatePreviewTotals();
+}
+$('pvBody').addEventListener('input', e=>{ if(e.target&&e.target.dataset&&e.target.dataset.f) pvSetFromInput(e.target); });
+$('pvBody').addEventListener('change', e=>{
+  const t=e.target;
+  if(t&&t.dataset&&t.dataset.f==='cr'){
+    const idx=+t.dataset.idx;
+    pvCr[idx]=t.value; // 'auto' | '3m' | '4m' | 'off'
+    const ed=pvEdits[idx];
+    if(ed){ ['d0','d1','d2','d3','n0','n1','n2','n3','instr'].forEach(k=>{ delete ed[k]; }); if(!Object.keys(ed).length) delete pvEdits[idx]; }
+    rebuildPreview();
+    return;
+  }
+  if(t&&t.dataset&&t.dataset.f) pvSetFromInput(t);
+});
+$('pvBody').addEventListener('click', e=>{
+  const insBtn=e.target.closest?e.target.closest('button[data-ins]'):null;
+  if(insBtn){ insertManualEntry(+insBtn.dataset.ins); return; }
+  const btn=e.target.closest?e.target.closest('button[data-del]'):null; if(!btn) return;
+  if(pvEntries.length<=1){ alert('Keep at least one entry — reset edits or reload the file.'); return; }
+  const id=+btn.dataset.del;
+  if(id<0){ pvManual=pvManual.filter(m=>m._idx!==id); delete pvEdits[id]; delete pvCr[id]; }
+  else pvDeleted[id]=true;
+  rebuildPreview();
+});
+$('pvReset').addEventListener('click', ()=>{ pvEdits={}; pvDeleted={}; pvCr={}; pvManual=[]; rebuildPreview(); });
+$('pvAdd').addEventListener('click', ()=>{ insertManualEntry(null); });
+
+function syncRankUi(){
+  const rank=$('rank').value;
+  $('foUpgradeCard').hidden = (rank!=='FO');
+  const yes=document.querySelector('input[name=foUpgradeTraining]:checked');
+  $('foUpgradeTrainingYesWrap').hidden = !(yes && yes.value==='yes');
+  $('cnPicCard').hidden = (rank!=='CN');
+  const cnYes=document.querySelector('input[name=cnPicAll]:checked');
+  $('cnPicNotSelfWrap').hidden = !(rank==='CN' && cnYes && cnYes.value==='no');
+  $('cnPicHintYes').hidden = !(rank==='CN' && (!cnYes || cnYes.value==='yes'));
+  $('cnPicHintNo').hidden = !(rank==='CN' && cnYes && cnYes.value==='no');
+  if(rank!=='CN') buildCnPicNotSelfList();
+}
+$('rank').addEventListener('change', ()=>{ syncRankUi(); renderSimList(); rebuildPreview(); });
+$('globalType').addEventListener('change', rebuildPreview);
+document.querySelectorAll('input[name=foUpgradeTraining]').forEach(r=>r.addEventListener('change', ()=>{ syncRankUi(); rebuildPreview(); }));
+$('foUpgradeDate').addEventListener('change', rebuildPreview);
+$('foUpgradeDate').addEventListener('input', rebuildPreview);
+document.querySelectorAll('input[name=cnPicAll]').forEach(r=>r.addEventListener('change', ()=>{ syncRankUi(); rebuildPreview(); }));
+syncRankUi();
+$('cruise').addEventListener('change', ()=>{ pvCr={}; rebuildPreview(); });
+$('factorAU').addEventListener('input', rebuildPreview);
+$('factorLH').addEventListener('input', rebuildPreview);
+$('cr7List').addEventListener('change', rebuildPreview);
+$('perEntryList').addEventListener('change', rebuildPreview);
+$('simList').addEventListener('change', rebuildPreview);
+$('simList').addEventListener('input', rebuildPreview);
+$('bulkType').addEventListener('change', rebuildPreview);
+document.querySelectorAll('input[name=mixed]').forEach(r=>r.addEventListener('change', rebuildPreview));
+['bf_tkoff','bf_ldg','bf_d0','bf_d1','bf_d2','bf_d3','bf_n0','bf_n1','bf_n2','bf_n3','bf_instr','bf_sim'].forEach(id=>$(id).addEventListener('input', updatePreviewTotals));
+
+$('form').addEventListener('submit', e=>{
+  e.preventDefault();
+  if(!rows.length) return;
+  if(!pvEntries.length){ alert('No entries left — reload the file or reset the form.'); return; }
+  const cfg=readCfg();
+  const bf=readBf();
+  const entries=pvEntries;
+  const summary=computeSummary(entries, cfg, sourceName);
+  const bytes=buildPdf(entries, bf, infoStr);
+
+  currentName=sourceName.replace(/\.txt$/i,'')+'.pdf';
+  if(currentUrl) URL.revokeObjectURL(currentUrl);
+  currentBlob=new Blob([bytes], {type:'application/pdf'});
+  currentUrl=URL.createObjectURL(currentBlob);
+  $('downloadLink').href=currentUrl;
+  $('downloadLink').download=currentName;
+  $('openLink').href=currentUrl;
+  const shareBtn=$('shareBtn'), shareMsg=$('shareMsg');
+  shareMsg.hidden=true; shareMsg.textContent='';
+  let shareFile=null;
+  try{ if(typeof File!=='undefined') shareFile=new File([currentBlob], currentName, {type:'application/pdf'}); }catch(_){ shareFile=null; }
+  let canShareFiles=false;
+  try{ canShareFiles=!!(shareFile && navigator.share && navigator.canShare && navigator.canShare({files:[shareFile]})); }catch(_){ canShareFiles=false; }
+  shareBtn.hidden=!canShareFiles;
+  shareBtn.onclick=async()=>{
+    if(!shareFile) return;
+    shareMsg.hidden=true; shareMsg.textContent='';
+    try{ await navigator.share({files:[shareFile], title:currentName}); }
+    catch(err){
+      if(err && err.name==='AbortError') return;
+      shareMsg.hidden=false; shareMsg.textContent='Sharing is not available in this browser — use Download / Save PDF instead.';
+    }
+  };
+  const pages=Math.ceil(entries.length/18);
+  $('summary').textContent=summary+`\n  PDF written : ${currentName}  (${pages} page(s), ${entries.length} rows, 18 per page)`;
+  const rc=$('resultCard'); rc.hidden=false;
+  rc.scrollIntoView({behavior:'smooth', block:'start'});
+});
+</script>
+
+<p class="note">Disclaimer: This tool may be wrong — you are responsible for checking the data and verifying each entry (flight number, block time, takeoff/landing, etc.).</p>
+
+</html>
