@@ -338,7 +338,7 @@
     <!-- 3) cruise relief -->
     <section class="card">
       <h2><span class="num">3</span> Cruise relief</h2>
-      <p class="hint">Were you flying as cruise relief on long sectors? The factor is the share of the <b>block time</b> (off-block → on-block, including taxi) that YOU log. It multiplies the block hours before they go into the Day / Night / Instrument-flying columns.</p>
+      <p class="hint">Were you flying as cruise relief on long sectors? The factor is the share of the <b>block time</b> (off-block → on-block, including taxi) that YOU log. It multiplies the block hours before they go into the Day / Night / Instrument-flying columns. <b>Note:</b> the factor is applied proportionally to the computed Day / Night split — it cannot know which part of the flight you were actually at the controls. If actual conditions differ (e.g. you rested during the day and flew at night), <b>manually edit the Day / Night cells</b> for that row in the preview table — totals update immediately.</p>
       <div class="explain">
         <p><b>Reminder — only in-seat time counts:</b> flight time can only be logged for the time you are actually in the seat at the controls. With an <b>augmented crew</b> you cannot log all block hours (rest time in the bunk is not flight time) <b>unless you are the Captain</b>, so a <b>factor is applied</b> to control and reflect that deduction in the block hours.</p>
         <p><b>Which flights use a factor:</b></p>
@@ -692,6 +692,7 @@
     <p><b>Per-flight override in preview:</b> The <b>Cruise relief</b> column lets you pick <b>Auto / 3-man / 4-man / Off</b> for each row individually. This handles edge cases like HKG–AKL (~9.5 hr, 3-man crew) where the automatic threshold would pick the wrong factor. Color coding: <b>thick left border</b> on the CR cell and affected hours (Day/Night/Instr) — <span style="border-left:4px solid #ff8f00;padding-left:8px">3-man = amber</span>, <span style="border-left:4px solid #2e7d32;padding-left:8px">4-man = dark green</span>, <span style="border-left:4px solid #c62828;padding-left:8px">Off = red</span>, <span style="border-left:4px solid #616161;padding-left:8px">Auto = gray</span>.</p>
     <p><b>6–8 hr flights list:</b> In card 3, flights between 6–8 hr block time are shown with a dropdown (Auto/3-man/4-man/Off) so you can set defaults before preview. The preview table lets you fine-tune each row.</p>
     <p><b>Flights under 6 hr</b> never get a factor (factor 1.0). <b>Flights over 8 hr</b> get a factor automatically (Auto mode). <b>6–8 hr flights</b> are listed in card 3 for you to set a default — Auto applies the threshold-based factor, 3-man/4-man force a specific factor, Off disables it entirely.</p>
+    <p><b>Day/Night split and manual adjustment:</b> the factor multiplies the computed Day and Night hours by the same factor (a proportional split). It cannot know which part of the flight you were actually at the controls. If actual conditions differ (e.g. rest was taken during the day and you flew at night), edit the <b>Day / Night</b> cells for that row in the preview table — totals recalculate live.</p>
   </details>
 
 </section>

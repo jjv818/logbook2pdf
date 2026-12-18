@@ -228,6 +228,11 @@ async function main() {
   console.log('   to your airline\'s crossover point (e.g. 9.0, 10.0).');
   console.log('   The factor multiplies the block hours before they go into');
   console.log('   the Day / Night / Instrument-flying columns.');
+  console.log('   Note: the factor is applied proportionally to the computed');
+  console.log('   Day / Night split — it does not know which part of the flight');
+  console.log('   you were actually at the controls. If actual conditions differ');
+  console.log('   (e.g. you rested during the day and flew at night), manually');
+  console.log('   edit the Day / Night hours for that row in the preview.');
   console.log('');
   console.log('   What a factor means, in plain terms:');
   console.log('   logged hours = block time x factor  (direct multiplication).');

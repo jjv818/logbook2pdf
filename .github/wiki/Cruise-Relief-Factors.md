@@ -62,6 +62,8 @@ logged_hours = block_hours × factor
 
 Applied to: **Day**, **Night**, **Instrument** (all multiplied by same factor)
 
+**Note:** the factor is applied **proportionally** to the computed Day / Night split — it does not know which part of the flight you were actually at the controls. If actual conditions differ (e.g. you rested during the day and flew at night), **manually edit the Day / Night cells** for that row in the preview table (web app) or preview edit flow (CLI).
+
 ## 6–10 hr Flight List (Card 3)
 
 When Cruise Relief = Yes, flights 6–10 hr block time appear with dropdown:
