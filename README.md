@@ -1,4 +1,4 @@
-# HKCAD Form 407 Logbook Converter
+# HKCAD 407 Logbook Converter
 
 Converts pilot logbook exports (tabular text, crewlink format) to **HKCAD Form 407 Personal Flying Log Book** PDF (A3 landscape).
 
