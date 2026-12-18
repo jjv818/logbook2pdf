@@ -80,3 +80,120 @@ MIT License — see [LICENSE](LICENSE)
 
 ## Disclaimer
 This is an unofficial tool. Crew are responsible for accurate logbook entries per CAD 54 / HKCAD requirements. Verify all outputs before use.
+
+---
+
+## How It Works — Technical Details
+
+This section documents the internal logic for transparency and reproducibility.
+
+### 1. Input Parsing (`parseTxt`)
+- Reads the merged Crewlink `.txt` line by line
+- **Simulator sessions**: matched by regex `YYYY/MM/DD` + 10+ spaces + type + code (e.g. `2025/10/23  777  P5`)
+- **Flight sectors**: first token = date, second = flight number (digits only), then From/To until first `hh:mm` token (Block Time duration)
+- **Time tokens after Block Time**: Off-block, Airborne, Landing, On-block (some may be missing on ground returns)
+  - First time token = Off-block, last = On-block
+  - If 3+ tokens: 2nd = Airborne, 3rd = Landing
+- **Block minutes** = `(on - off + 1440) % 1440` (handles midnight crossover)
+- **Takeoffs/Landings** = next two integers after times
+- **Auto-land** = Y/N if present
+- **Commander** = remaining text
+
+### 2. Rank → Operating Capacity
+| Rank | Logic |
+|------|-------|
+| **CN** (Captain) | Always P1 (PIC logs P1 per regulation) |
+| **FO** (First Officer) | P1 U/S if **both** takeoff > 0 AND landing > 0; otherwise P2 |
+| **SO** (Second Officer) | Always P2X (cruise relief only) |
+| **FO upgrade training** | If enabled + date set: flights **before** date use SO logic (P2X); on/after use FO logic |
+
+### 3. Day / Night Split (Solar Almanac)
+- Uses departure airport coordinates (ICAO → lat/lon table)
+- **Solar position** (Spencer 1971 approximation):
+  - Day of year → solar declination + equation of time
+  - Sunrise/sunset UTC at latitude/longitude (civil twilight -0.833°)
+- **Night window** = sunset → next sunrise (UTC minutes)
+- **Sector overlap**: Off-block → On-block (UTC minutes, handles midnight crossover)
+- **Night minutes** = overlap with night window
+- **Day minutes** = block minutes − night minutes
+- **Polar edge cases**: 24h sun → all Day; 24h dark → all Night
+- Convert to hours (÷60) for output
+
+### 4. Cruise Relief Factors
+- **Two factors**: 3-man crew factor (below threshold), 4-man crew factor (at/above threshold)
+- **Threshold** default 9.5 hr block time (configurable)
+- **Application rules**:
+  - Block > 8 hr → Auto (uses threshold)
+  - Block 6–10 hr → user sets default per flight (Auto/3M/4M/Off) in card 3
+  - Block < 6 hr → never (factor 1.0)
+- **Per-flight override** in preview: `Auto / 3-man / 4-man / Off`
+- **Logged hours** = block hours × factor
+- **Day/Night/Instrument** all multiplied by same factor
+
+### 5. Simulator Sessions
+- Logged as: Instrument 2.0 hr, Simulator 4.0 hr, Day/Night = 0
+- **Training code** from `.txt` (P5, P6, Q1, etc.)
+- **Default capacity**: CN → P1; others → P1 U/S if code starts with P or is I8/IR, else P/UT
+- **Registration**: CPA + number (default 14, editable)
+- **PIC**: CN → SELF; others → blank
+
+### 6. Carrier Prefix
+- User input (default "CX"), applied as prefix to flight number
+- Used in: Flight column, Journey column, Remarks, PDF
+
+### 7. Rounding Consistency (`splitConsistent`)
+- Exact Day + Exact Night = Exact Instrument (per flight)
+- Rounded to 1 decimal place **preserving the sum**:
+  - `rounded_instr = round(exact_instr, 1)`
+  - `rounded_day = round(exact_day / exact_instr * rounded_instr, 1)`
+  - `rounded_night = rounded_instr - rounded_day`
+- Result: displayed `Day + Night = Instrument` **exactly** in every row
+- **Vertical totals** = direct sum of displayed row values (no re-rounding)
+
+### 8. Totals Brought / Carried Forward
+- User enters previous-page totals (all sub-columns)
+- Each PDF page: 18 rows max
+- **Brought-forward row** at top = previous page's carried-forward (or user input on page 1)
+- **Carried-forward row** at bottom = brought-forward + sum of page rows
+- Next page uses this as its brought-forward
+
+### 9. PDF Generation (Form 407 A3 Landscape)
+- **Page size**: 1190.55 × 841.89 pt (A3 landscape)
+- **Columns**: Date, Type, Reg, PIC, Co-pilot, Capacity, Journey, TO, LDG,
+  Day P1/P1(U/S)/P2/P2X, Night P1/P1(U/S)/P2/P2X, Instrument, Simulator, Remarks
+- **Font**: Helvetica / Helvetica-Bold (built-in, no embedding)
+- **Streams**: Uncompressed (valid PDF, works offline, no zlib)
+- **iOS fix**: Explicit white page background rect (prevents dark mode text invisibility)
+- **Parent refs**: Correct `/Parent` for PDFKit/iOS Safari compatibility
+
+### 10. Mixed Fleet
+- If enabled: per-entry aircraft type dropdown in card 2
+- If disabled: single global type for all entries
+- Type appears in Type column and PDF
+
+### 11. FO Upgrade Training
+- Optional: enable + date
+- Flights before date → SO logic (P2X)
+- Flights on/after date → FO logic (P1 U/S if TO+LDG, else P2)
+
+### 12. CN PIC Override
+- "Are you PIC of every flight?" (default Yes)
+- If No: select rows where PIC ≠ SELF
+- Preview allows manual PIC edit per row
+
+### 13. Preview Table (Live Editing)
+- All cells editable → totals update instantly
+- CR column dropdown: `Auto / 3-man / 4-man / Off`
+- Color coding: thick left border on CR cell + affected Day/Night/Instr cells
+  - 3-man = amber, 4-man = dark green, Off = red, Auto = gray
+- Delete row (✕), insert row (＋), reset edits button
+
+### 14. Output Files
+| File | Purpose |
+|------|---------|
+| `logbook.html` | Single-file web app (HTML+CSS+JS, no deps, offline) |
+| `logbook2pdf.sh` | CLI (bash + embedded Node.js) |
+| `logbook2pdf.bat` | Windows drag-drop wrapper (calls .sh via Git Bash) |
+| `cloudflare-pages/index.html` | Static deploy copy of logbook.html |
+
+Both implementations share identical logic and produce byte-identical PDFs.

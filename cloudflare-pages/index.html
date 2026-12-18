@@ -325,6 +325,16 @@
       </div>
     </section>
 
+    <!-- 2.5) Carrier prefix -->
+    <section class="card">
+      <h2><span class="num">2b</span> Carrier prefix (flight number)</h2>
+      <p class="hint">Prefix added to the flight number from the .txt (e.g. 250 → CX250). Leave blank for no prefix. Used in the Flight column, Remarks, and PDF.</p>
+      <div class="field">
+        <input type="text" id="carrierPrefix" value="CX" maxlength="6" placeholder="e.g. CX, KA, UO, or blank" style="width:100px; text-transform:uppercase">
+        <div class="hint" style="margin-top:4px">Default "CX". Change to your airline code or clear for plain numbers.</div>
+      </div>
+    </section>
+
     <!-- 3) cruise relief -->
     <section class="card">
       <h2><span class="num">3</span> Cruise relief</h2>
@@ -968,7 +978,7 @@ function parseTxt(txt){
     let auto='';
     if(i<tok.length && /^[YN]$/i.test(tok[i])) auto=tok[i++].toUpperCase();
     const commander=tok.slice(i).join(' ').trim();
-    rows.push({sim:false,date,flt:'CX'+flt,from,to,reg,off,on,block,offTxt,onTxt,
+    rows.push({sim:false,date,fltNum:flt,from,to,reg,off,on,block,offTxt,onTxt,
       airborne,landing,airborneTxt,landingTxt,
       fromIcao:ap(from).icao,toIcao:ap(to).icao,toff:nums[0]||0,ldg:nums[1]||0,auto,commander});
   }
@@ -1115,14 +1125,15 @@ function buildEntries(cfg, rows, n0){
     const fltTimeLine = hasFltTime
       ? `\nflt time: ${airborne4.slice(0,2)}:${airborne4.slice(2)}z-${landing4.slice(0,2)}:${landing4.slice(2)}z ${hrsMinTxt(fltTimeHr)} ${autoTag}`
       : `\n${autoTag}`;
-    return {sim:false,date:r.date,flt:r.flt,from:r.from,to:r.to,reg:r.reg,
+    const flt = (cfg.carrierPrefix || '') + r.fltNum;
+    return {sim:false,date:r.date,flt,from:r.from,to:r.to,reg:r.reg,
       fromIcao:r.fromIcao,toIcao:r.toIcao,type:eType,
       off:off4,on:on4,
       jrny:`${r.fromIcao}-${r.toIcao}\n${off4.slice(0,2)}:${off4.slice(2)}z-${on4.slice(0,2)}:${on4.slice(2)}z`,
       block:blockHr,
       dayCells, nightCells, cr:crMode, rawDay:dn.day, rawNight:dn.night,
       instr:rInstr, simhr:0.0, tkoff:r.toff, ldg:r.ldg, auto:r.auto,
-      remarks:`${r.flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
+      remarks:`${flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
       capacity:cap, pic:cnPicValue(cfg, i, r.commander), self:cnSelfValue(cfg, i)};
   });
 }
@@ -1678,7 +1689,8 @@ function readCfg(){
     const num=String(row.querySelector('input').value||'').replace(/[^0-9]/g,'')||'14';
     simInfo[i]={cap, reg:'CPA'+num};
   });
-  return {rank, mixedFleet, globalType, perEntryType, cruise, crThreshold, factor3M, factor4M, cr7, cnPicAll: cnPicAllVal, cnPicNotSelf, simInfo, upTraining, upDate};
+  const carrierPrefix=String($('carrierPrefix').value||'').trim().toUpperCase();
+  return {rank, mixedFleet, globalType, perEntryType, cruise, crThreshold, factor3M, factor4M, cr7, cnPicAll: cnPicAllVal, cnPicNotSelf, simInfo, upTraining, upDate, carrierPrefix};
 }
 function readBf(){
   return {

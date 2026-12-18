@@ -186,6 +186,16 @@ async function main() {
     console.log(`   Using aircraft type "${globalType}" for all flight entries.`);
   }
 
+  // --- carrier prefix ---
+  console.log('------------------------------------------------------------');
+  console.log(' 2b) Carrier prefix (flight number)');
+  console.log('------------------------------------------------------------');
+  console.log('   Prefix added to the flight number from the .txt (e.g. 250 -> CX250).');
+  console.log('   Leave blank for no prefix. Used in Flight column, Remarks, and PDF.');
+  let carrierPrefix = (await q('Carrier prefix [default CX]: ')).trim().toUpperCase();
+  if (!carrierPrefix) carrierPrefix = '';
+  console.log(`   Using carrier prefix: "${carrierPrefix || '(none)'}"`);
+
   // --- cruise relief ---
   console.log('------------------------------------------------------------');
   console.log(' 3) Cruise relief');
@@ -522,7 +532,7 @@ async function main() {
       let auto='';
       if(i<tok.length && /^[YN]$/i.test(tok[i])) auto=tok[i++].toUpperCase();
       const commander=tok.slice(i).join(' ').trim();
-      rows.push({sim:false,date,flt:'CX'+flt,from,to,reg,off,on,block,offTxt,onTxt,
+      rows.push({sim:false,date,fltNum:flt,from,to,reg,off,on,block,offTxt,onTxt,
         airborne,landing,airborneTxt,landingTxt,
         fromIcao:ap(from).icao,toIcao:ap(to).icao,toff:nums[0]||0,ldg:nums[1]||0,auto,commander});
     }
@@ -743,13 +753,14 @@ function splitConsistent(total, partA, partB){
     const fltTimeLine = hasFltTime
       ? `\nflt time: ${airborne4.slice(0,2)}:${airborne4.slice(2)}z-${landing4.slice(0,2)}:${landing4.slice(2)}z ${hrsMinTxt(fltTimeHr)} ${autoTag}`
       : `\n${autoTag}`;
-    return {sim:false,date:r.date,flt:r.flt,from:r.from,to:r.to,reg:r.reg,
+    const flt = carrierPrefix + r.fltNum;
+    return {sim:false,date:r.date,flt,from:r.from,to:r.to,reg:r.reg,
       fromIcao:r.fromIcao,toIcao:r.toIcao,type:eType,
       off:off4,on:on4,block:blockHr,
       jrny:`${r.fromIcao}-${r.toIcao}\n${off4.slice(0,2)}:${off4.slice(2)}z-${on4.slice(0,2)}:${on4.slice(2)}z`,
       dayCells, nightCells, cr:crMode, rawDay:dn.day, rawNight:dn.night,
       instr:rInstr, simhr:0.0, tkoff:r.toff, ldg:r.ldg, auto:r.auto,
-      remarks:`${r.flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
+      remarks:`${flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
       capacity:cap, pic:cnPicValue(i, r.commander), self:cnSelfValue(i)};
   });
 
