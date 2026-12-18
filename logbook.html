@@ -1587,35 +1587,36 @@ function readFile(f){
 
 function numVal(id){ return parseFloat($(id).value||'0')||0; }
 
-// ---- event wiring ----
-$('txtFile').addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); });
-$('usePaste').addEventListener('click', ()=>{
-  const infoEl=$('parseInfo');
-  try{
-    const t=$('pasteArea').value;
-    if(!t || !t.trim()){
+// ---- event wiring (wait for DOM) ----
+document.addEventListener('DOMContentLoaded', ()=>{
+  $('txtFile').addEventListener('change', e=>{ const f=e.target.files&&e.target.files[0]; if(f) readFile(f); });
+  $('usePaste').addEventListener('click', ()=>{
+    const infoEl=$('parseInfo');
+    try{
+      const t=$('pasteArea').value;
+      if(!t || !t.trim()){
+        infoEl.hidden=false; infoEl.className='info bad';
+        infoEl.textContent='Paste the logbook .txt text into the box first, then tap "Use pasted text" again.';
+        return;
+      }
+      sourceName='logbook.txt';
+      loadTxt(t, sourceName);
+    }catch(err){
       infoEl.hidden=false; infoEl.className='info bad';
-      infoEl.textContent='Paste the logbook .txt text into the box first, then tap "Use pasted text" again.';
-      return;
+      infoEl.textContent='Could not read the pasted text: ' + (err && err.message ? err.message : err);
     }
-    sourceName='logbook.txt';
-    loadTxt(t, sourceName);
-  }catch(err){
-    infoEl.hidden=false; infoEl.className='info bad';
-    infoEl.textContent='Could not read the pasted text: ' + (err && err.message ? err.message : err);
-  }
-});
-(function(){
-  const drop=$('fileDrop');
-  ['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('drag'); }));
-  ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('drag'); }));
-  drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) readFile(f); });
-})();
-document.querySelectorAll('input[name=mixed]').forEach(r=>r.addEventListener('change', ()=>{
-  const mixed=document.querySelector('input[name=mixed]:checked').value==='yes';
-  $('singleTypeWrap').hidden=mixed;
-  $('mixedWrap').hidden=!mixed;
-}));
+  });
+  (function(){
+    const drop=$('fileDrop');
+    ['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.add('drag'); }));
+    ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{ e.preventDefault(); drop.classList.remove('drag'); }));
+    drop.addEventListener('drop', e=>{ const f=e.dataTransfer.files&&e.dataTransfer.files[0]; if(f) readFile(f); });
+  })();
+  document.querySelectorAll('input[name=mixed]').forEach(r=>r.addEventListener('change', ()=>{
+    const mixed=document.querySelector('input[name=mixed]:checked').value==='yes';
+    $('singleTypeWrap').hidden=mixed;
+    $('mixedWrap').hidden=!mixed;
+  }));
 $('bulkType').addEventListener('change', e=>{
   const v=e.target.value; if(!v) return;
   document.querySelectorAll('#perEntryList select').forEach(s=>{ s.value=v; });
@@ -1980,6 +1981,7 @@ $('form').addEventListener('submit', e=>{
   const rc=$('resultCard'); rc.hidden=false;
   rc.scrollIntoView({behavior:'smooth', block:'start'});
 });
+}); // end DOMContentLoaded
 </script>
 
 <p class="note">Disclaimer: This tool may be wrong — you are responsible for checking the data and verifying each entry (flight number, block time, takeoff/landing, etc.).</p>
