@@ -717,16 +717,16 @@ function splitConsistent(total, partA, partB){
     let crMode='off'; // 'auto' | '3m' | '4m' | 'off'
     let fct=1;
     if(cruise==='yes'){
-      const forced = cr7[i];
-      if(forced){
-        crMode = forced; // 'auto' | '3m' | '4m' | 'off'
-        fct = (crMode==='3m' ? factor3M : crMode==='4m' ? factor4M : 1);
-      } else if(blockHr>8){
-        crMode = 'auto';
-        fct = (blockHr < crThreshold ? factor3M : factor4M);
-      } else if(blockHr>=6 && cr7[i]){
-        crMode = cr7[i]; // 'auto' | '3m' | '4m' | 'off' from per-flight default
-        fct = (crMode==='3m' ? factor3M : crMode==='4m' ? factor4M : 1);
+      // Resolution order: card-3 per-flight default > auto (>8hr)
+      let mode=null;
+      if(cr7[i]) mode = cr7[i]; // 'auto'|'3m'|'4m'|'off'
+      else if(blockHr>8) mode = 'auto';
+      if(mode){
+        crMode = mode;
+        if(mode==='3m') fct = factor3M;
+        else if(mode==='4m') fct = factor4M;
+        else if(mode==='auto') fct = (blockHr < crThreshold ? factor3M : factor4M);
+        else fct = 1;
       }
     }
     const cap=capForFlight(r);
