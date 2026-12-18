@@ -22,7 +22,7 @@ Both produce **byte-identical PDF output** for the same inputs.
 1. **Parse .txt** — Sectors with UTC off/on-block, takeoffs, landings, commander, simulator
 2. **Rank → Operating Capacity** — CN/FO/SO + takeoff/landing columns → P1 / P1 U/S / P2 / P2X
 3. **Aircraft type** — Single fleet or mixed (per-entry)
-4. **Day/Night split** — Solar almanac estimate at departure airport
+4. **Day/Night split** — HKCAD night definition (sunset+30 min → sunrise−30 min, surface level) sampled along the great-circle route
 5. **Cruise relief** — Two factors (Australian <9.5hr block, Long-haul ≥9.5hr); auto for >8hr, prompt for 6–8hr
 6. **Simulator sessions** — 2hr instrument + 4hr sim, capacity from training code (P*/I8/IR → P1 U/S)
 7. **Preview & edit** — Full table editable; totals recalculated live

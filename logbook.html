@@ -37,7 +37,7 @@
     "Cruise relief factors (Australian / long-haul)",
     "Mixed fleet aircraft type selection",
     "Simulator session logging",
-    "Day/night split by departure airport sunrise/sunset",
+    "Day/night split along the great-circle route using the HKCAD night definition",
     "Totals brought forward / carried forward",
     "Fully offline, no data upload"
   ],
@@ -347,6 +347,14 @@
           <li><b>Block time 6–8 hr</b> — <b>no factor by default</b>; choose per flight below (and you can change it in the preview).</li>
           <li><b>Block time under 6 hr</b> — <b>never</b> gets a factor (all block hours count in full).</li>
         </ul>
+        <div class="explain" style="background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13px;color:#451a03;">
+          <p style="margin:0 0 6px;"><b>Quick summary — when a factor is applied:</b></p>
+          <ul style="margin:0;padding-left:18px;">
+            <li><b>Over 8 hr:</b> <b>Auto</b> — cruise relief applies automatically. The threshold (default 9.5 hr) decides whether your 3-man or 4-man factor is used. You can still override per row in the preview.</li>
+            <li><b>6–8 hr:</b> <b>You choose per flight</b> — set a default factor (Auto / 3-man / 4-man / Off) in card 3 below; the preview lets you override per row.</li>
+            <li><b>Under 6 hr:</b> <b>Never</b> — factor stays at 1.0 (all block hours count in full).</li>
+          </ul>
+        </div>
         <p><b>Two crew-composition factors:</b> the <b>3-man crew factor</b> is used for flights with block time <b>below the threshold</b>; the <b>4-man crew factor</b> is used for flights with block time <b>at or above the threshold</b>. The threshold defaults to <b>9.5 hr</b> but is configurable below — set it to your airline's crossover point. This covers the common case where shorter long-haul sectors (e.g. HKG–AKL ~9.5 hr) use 3-man crew while longer ones use 4-man.</p>
         <p><b>What a factor means, in plain terms:</b> <b>logged hours = block time × factor</b> — the block hours are directly multiplied by the factor. The factor represents the share of block time you actually spend at the controls.</p>
         <ul>
@@ -381,7 +389,7 @@
           <div class="hint" id="factor4MNote" style="margin-top:6px">Suggested: 0.40–0.50 for sectors ~10–14 hr (4-man crew). Adjust per your airline convention.</div>
         </div>
         <div id="cr7Wrap" hidden>
-          <div class="subhead">6–10 hr flights — likely crew composition varies. Set default factor per flight (preview lets you override per row):</div>
+          <div class="subhead">6–8 hr flights — crew composition varies. Set default factor per flight (preview lets you override per row):</div>
           <div id="cr7List" class="entry-list"></div>
         </div>
       </div>
@@ -585,7 +593,7 @@
         </tbody>
       </table>
     </div>
-    <p class="footnote">Example for rank <b>CN</b> (Captain): sectors with a takeoff or landing entry are logged as <b>P1</b>; the sector with neither (27 Oct) is now logged as <b>P1</b> per regulation, so its hours sit in the P1 sub-columns. Example for rank <b>FO</b> (First Officer): rows with both takeoff and landing are logged as <b>P1 U/S</b> with hours in the P1(U/S) sub-columns; rows with no takeoff/landing are logged as <b>P2</b> with hours in the P2/P2X sub-columns. Names, registrations and flight numbers are fictional (JOHN DOE). Day/Night splits are estimates from the departure airport's sunrise/sunset; odd rows are shaded.</p>
+    <p class="footnote">Example for rank <b>CN</b> (Captain): sectors with a takeoff or landing entry are logged as <b>P1</b>; the sector with neither (27 Oct) is now logged as <b>P1</b> per regulation, so its hours sit in the P1 sub-columns. Example for rank <b>FO</b> (First Officer): rows with both takeoff and landing are logged as <b>P1 U/S</b> with hours in the P1(U/S) sub-columns; rows with no takeoff/landing are logged as <b>P2</b> with hours in the P2/P2X sub-columns. Names, registrations and flight numbers are fictional (JOHN DOE). Day/Night splits are estimates along the great-circle route using the HKCAD night definition (half an hour after sunset to half an hour before sunrise, at surface level); odd rows are shaded.</p>
   </section>
 
 </main>
@@ -628,9 +636,9 @@
       <li><b>Mixed fleet</b> (yes/no): if **yes**, you must pick an aircraft type for *every* flight row; if **no** (or default **n**), one type (globalType) is used for all entries.</li>
       <li><b>Aircraft type</b>: dropdowns list A300, A320, A321, A333, A359, A35K, B738, B744, B748, B773ER, B777, PA-28. Per-row selections only when mixed fleet. If your desired type is not in the dropdown, you can edit it directly in the preview table at the end.</li>
       <li><b>Global type</b>: aircraft type applied to all entries when not mixed.</li>
-      <li><b>Cruise relief</b> (yes/no): per flight, shown only when cruise relief is enabled in card 3; toggle via checkboxes or <code>c&lt;n&gt;</code> (only for non-sim rows).</li>
-      <li><b>Australian flight factor</b> (input 0–1, default 1): share of block time below 9.5 hr.</li>
-      <li><b>Long-haul factor</b> (input 0–1, default 1): share of block time 9.5 hr and above.</li>
+      <li><b>Cruise relief</b> (yes/no): per flight, shown only when cruise relief is enabled in card 3; choose Auto / 3-man / 4-man / Off per row in card 3's list and in the preview (only for non-sim rows).</li>
+      <li><b>3-man crew factor</b> (input 0–1): share of block time below the crossover threshold (default 9.5 hr).</li>
+      <li><b>4-man crew factor</b> (input 0–1): share of block time at/above the crossover threshold.</li>
       <li><b>Simulator sessions</b>: choose type from the <code>.txt</code> (e.g. <code>P5</code>, <code>P6</code> → normalizes <code>777</code>→<code>B777</code>); default simulator no. = 14, reg = CPA14.</li>
       <li><b>Takeoff / landing columns</b>: columns 10 & 11 of each row (<code>date  flight  reg  PIC  co-pilot  block hrs …</code>). Example row: <code>2025/10/27  250   LHR HKG   B-XXX  12:03  17:53 ... 1  1  N  JOHN DOE</code>.</li>
     </ol>
@@ -648,13 +656,16 @@
 
   <details class="faq-item">
     <summary>How are Day / Night flying times calculated?</summary>
-    <p>For each flight sector, the script uses the <b>departure airport's coordinates</b> and a <b>solar almanac formula</b> (based on day of year, latitude, longitude) to estimate sunrise and sunset UTC times for that date. The sector's off-block → on-block window (in UTC minutes) is then overlapped with the local night window (sunset → sunrise):</p>
+    <p><b>HKCAD definition of night:</b> <i>"The time between half an hour after sunset and half an hour before sunrise, with sunset and sunrise determined at surface level."</i> — Air Navigation (Hong Kong) Order 1995 (Cap. 448C), as applied in HKCAD licensing guidance (CAD 509(A)) and the Form DCA 528 notes.</p>
+    <p>For each flight sector, the script samples the flight <b>along its great-circle route</b> minute by minute from off-block to on-block. At each minute it computes the aircraft's position from the departure and destination airport coordinates, determines the local solar date at that position, and evaluates a <b>solar almanac formula</b> (Spencer 1971, surface-level civil twilight at −0.833° elevation) to get sunset and sunrise at the aircraft's position:</p>
     <ul>
-      <li><b>Night</b> = minutes inside the sunset-to-sunrise window</li>
+      <li><b>Night</b> = minutes when local time at the aircraft is between sunset + 30 minutes and sunrise − 30 minutes</li>
       <li><b>Day</b> = total block minutes − night minutes</li>
     </ul>
+    <p>Evaluating at the aircraft's position (rather than the departure airport only) matters on long-haul sectors where the aircraft outruns sunset/sunrise or crosses the date line — e.g. HKG↔North America, HKG↔Europe and HKG↔Australia.</p>
     <p>These totals (in hours) are placed into the appropriate <b>Day P1 / P1(U/S) / P2-P2X / P-UT</b> and <b>Night P1 / P1(U/S) / P2-P2X / P-UT</b> sub-columns based on your <b>Rank</b> and the flight's <b>Operating Capacity</b> (determined from takeoff/landing flags for FO; always P1 for CN; always P2X for SO).</p>
-    <p><b>Polar edge cases</b>: if the algorithm detects 24-hour sun (polar day) the entire sector is Day; if 24-hour darkness (polar night) it is all Night.</p>
+    <p><b>Polar edge cases</b>: at the aircraft's position, 24-hour sun (polar day) counts as Day and 24-hour darkness (polar night) counts as Night. Routes passing near the poles (e.g. HKG–JFK great-circle) can show Day/Night transitions along the flight.</p>
+    <p>If either airport is missing from the built-in coordinate table, the calculation falls back to the departure airport only (same HKCAD rule).</p>
     <p>The result is an <b>estimate</b> — actual sunrise/sunset at altitude and exact position may differ slightly. You can always override any Day/Night cell in the preview table before generating the PDF.</p>
   </details>
 
@@ -679,8 +690,8 @@
     </ul>
     <p>A <b>crossover threshold</b> (default 9.5 hr block time) decides which factor applies automatically: flights <b>below</b> the threshold get the 3-man factor; flights <b>at/above</b> get the 4-man factor. You can change the threshold to match your airline's rostering (e.g. 9.0, 10.0).</p>
     <p><b>Per-flight override in preview:</b> The <b>Cruise relief</b> column lets you pick <b>Auto / 3-man / 4-man / Off</b> for each row individually. This handles edge cases like HKG–AKL (~9.5 hr, 3-man crew) where the automatic threshold would pick the wrong factor. Color coding: <b>thick left border</b> on the CR cell and affected hours (Day/Night/Instr) — <span style="border-left:4px solid #ff8f00;padding-left:8px">3-man = amber</span>, <span style="border-left:4px solid #2e7d32;padding-left:8px">4-man = dark green</span>, <span style="border-left:4px solid #c62828;padding-left:8px">Off = red</span>, <span style="border-left:4px solid #616161;padding-left:8px">Auto = gray</span>.</p>
-    <p><b>6–10 hr flights list:</b> In card 3, flights between 6–10 hr block time are shown with a dropdown (Auto/3-man/4-man/Off) so you can set defaults before preview. The preview table lets you fine-tune each row.</p>
-    <p><b>Flights under 6 hr</b> never get a factor (factor 1.0). <b>Flights over 8 hr</b> get a factor automatically (Auto mode). <b>6–8 hr flights</b> default to Off but you can enable a factor via the 6–10 hr list or preview.</p>
+    <p><b>6–8 hr flights list:</b> In card 3, flights between 6–8 hr block time are shown with a dropdown (Auto/3-man/4-man/Off) so you can set defaults before preview. The preview table lets you fine-tune each row.</p>
+    <p><b>Flights under 6 hr</b> never get a factor (factor 1.0). <b>Flights over 8 hr</b> get a factor automatically (Auto mode). <b>6–8 hr flights</b> are listed in card 3 for you to set a default — Auto applies the threshold-based factor, 3-man/4-man force a specific factor, Off disables it entirely.</p>
   </details>
 
 </section>
@@ -971,6 +982,8 @@ function parseTxt(txt){
     const landing = landingRaw ? tmin(landingRaw) : NaN;
     const block=(on-off+1440)%1440 || (on===off?0:1440);
     const offTxt=offRaw.replace(/[+-]\d$/,''), onTxt=onRaw.replace(/[+-]\d$/,'');
+    const daySfx=s=>{ const m=String(s).match(/[+-]\d$/); return m?m[0]:''; };
+    const offDay=daySfx(offRaw), onDay=daySfx(onRaw);
     const airborneTxt = airborneRaw ? airborneRaw.replace(/[+-]\d$/,'') : '';
     const landingTxt = landingRaw ? landingRaw.replace(/[+-]\d$/,'') : '';
     const nums=[];
@@ -978,7 +991,7 @@ function parseTxt(txt){
     let auto='';
     if(i<tok.length && /^[YN]$/i.test(tok[i])) auto=tok[i++].toUpperCase();
     const commander=tok.slice(i).join(' ').trim();
-    rows.push({sim:false,date,fltNum:flt,from,to,reg,off,on,block,offTxt,onTxt,
+    rows.push({sim:false,date,fltNum:flt,from,to,reg,off,on,block,offTxt,onTxt,offDay,onDay,
       airborne,landing,airborneTxt,landingTxt,
       fromIcao:ap(from).icao,toIcao:ap(to).icao,toff:nums[0]||0,ldg:nums[1]||0,auto,commander});
   }
@@ -995,7 +1008,18 @@ function parseHeader(txt){
 }
 
 // ================= almanac day/night ====================================
-function dayOfYear(y,m,d){ return Math.floor((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/86400000)+1; }
+// HKCAD night = time between half an hour after sunset and half an hour before
+// sunrise, with sunset and sunrise determined at surface level (Air Navigation
+// (Hong Kong) Order 1995, Cap. 448C; CAD 509(A) / Form DCA 528 notes).
+// Sample the great-circle route minute by minute and evaluate the sun at the
+// aircraft's position and local solar date for each minute.
+const NIGHT_MARGIN = 30;
+function dayOfYear(y,m,d){ return Math.floor((Date.UTC(y,m-1,d)-Date.UTC(y,0,1))/86400000)+1; }
+function dayOfYearFromMs(ms){ const d=new Date(ms); return dayOfYear(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()); }
+function dateBaseMs(s){
+  const m=String(s).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+  return m ? Date.UTC(+m[1],+m[2]-1,+m[3]) : Date.UTC(2025,0,1);
+}
 function nightWindowUTC(lat,lon,n){
   const g=2*Math.PI*(n-1)/365;
   const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
@@ -1007,17 +1031,38 @@ function nightWindowUTC(lat,lon,n){
   else{const w=Math.acos(arg)*180/Math.PI; srRaw=720-4*lon-eq-4*w; ssRaw=720-4*lon-eq+4*w;}
   return {sr:srRaw,ss:ssRaw,polar};
 }
-function overlapMin(a0,a1,b0,b1){ return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0)); }
-function dayNight(offMin,onMin,lat,lon,n){
+function isNightAt(lat,lon,utcMin,n){
   const {sr,ss,polar}=nightWindowUTC(lat,lon,n);
-  const blockHr=(onMin>=offMin?onMin-offMin:onMin+1440-offMin)/60;
-  if(polar===1)return {day:blockHr,night:0};
-  if(polar===-1)return {day:0,night:blockHr};
-  const f0=offMin,f1=onMin>=offMin?onMin:onMin+1440;
-  let night=overlapMin(f0,f1,ss,sr+1440);
-  night=Math.max(night,overlapMin(f0,f1,ss-1440,sr));
-  night=Math.max(night,overlapMin(f0,f1,ss+1440,sr+2880));
-  const nh=night/60;
+  if(polar===1) return false;
+  if(polar===-1) return true;
+  const start=((ss+NIGHT_MARGIN)%1440+1440)%1440;
+  const len=(((sr-NIGHT_MARGIN)-(ss+NIGHT_MARGIN))%1440+1440)%1440;
+  return (((utcMin-start)%1440+1440)%1440)<=len;
+}
+function gcPoint(lat1,lon1,lat2,lon2,f){
+  const R=Math.PI/180;
+  const la1=lat1*R, lo1=lon1*R, la2=lat2*R, lo2=lon2*R;
+  const d=Math.acos(Math.min(1,Math.max(-1,Math.sin(la1)*Math.sin(la2)+Math.cos(la1)*Math.cos(la2)*Math.cos(lo2-lo1))));
+  if(!(d>1e-9)) return {lat:lat1, lon:lon1};
+  const A=Math.sin((1-f)*d)/Math.sin(d), B=Math.sin(f*d)/Math.sin(d);
+  const x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2);
+  const y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2);
+  const z=A*Math.sin(la1)+B*Math.sin(la2);
+  return {lat:Math.atan2(z,Math.sqrt(x*x+y*y))/R, lon:Math.atan2(y,x)/R};
+}
+function dayNight(offMin,onMin,lat1,lon1,lat2,lon2,baseMs){
+  const blockMin=(onMin>=offMin?onMin-offMin:onMin+1440-offMin);
+  const blockHr=blockMin/60;
+  const route=isFinite(lat2)&&isFinite(lon2);
+  let nightMin=0;
+  for(let t=0;t<blockMin;t++){
+    const utcMin=offMin+t;
+    const p=route?gcPoint(lat1,lon1,lat2,lon2,t/blockMin):{lat:lat1,lon:lon1};
+    const dayShift=Math.floor((utcMin+4*p.lon)/1440);
+    const n=dayOfYearFromMs(baseMs+dayShift*86400000);
+    if(isNightAt(p.lat,p.lon,utcMin,n)) nightMin++;
+  }
+  const nh=nightMin/60;
   return {day:Math.max(0,blockHr-nh),night:Math.max(0,nh)};
 }
 function hrsMinTxt(hr){ const h=Math.floor(hr),m=Math.round((hr-h)*60); return h+'hr'+m+'min'; }
@@ -1067,7 +1112,7 @@ function splitConsistent(total, partA, partB){
   return [ra, rb];
 }
 
-function buildEntries(cfg, rows, n0){
+function buildEntries(cfg, rows){
   return rows.map((r,i)=>{
     if(r.sim){
       const si=cfg.simInfo[i]||{cap:(/^(P|I8|IR)/i.test(r.code)?'P1 U/S':'P/UT'),reg:'CPA14'};
@@ -1084,7 +1129,9 @@ function buildEntries(cfg, rows, n0){
         remarks:`SIM SESSION Training type: ${r.code}`,
         capacity:simCap, pic:simPic, self:cnSelfValue(cfg, i), cr:false};
     }
-    const dep=ap(r.from); const dn=dayNight(r.off,r.on,dep.lat,dep.lon,n0);
+    const dep=ap(r.from), arr=ap(r.to);
+    const route=!!(APT[r.from]&&APT[r.to]);
+    const dn=dayNight(r.off,r.on,dep.lat,dep.lon,route?arr.lat:NaN,route?arr.lon:NaN,dateBaseMs(r.date));
     const blockHr=r.block/60;
     let crMode='off'; // 'auto' | '3m' | '4m' | 'off'
     let fct=1;
@@ -1093,7 +1140,7 @@ function buildEntries(cfg, rows, n0){
       let mode=null;
       const forced = cfg.crForce && cfg.crForce[i];
       if(forced) mode = forced; // 'auto'|'3m'|'4m'|'off'
-      else if(cfg.cr7 && cfg.cr7[i]) mode = cfg.cr7[i]; // card-3 default for 6-10hr
+      else if(cfg.cr7 && cfg.cr7[i]) mode = cfg.cr7[i]; // card-3 default for 6-8hr
       else if(blockHr>8) mode = 'auto';
       if(mode){
         crMode = mode;
@@ -1135,7 +1182,7 @@ function buildEntries(cfg, rows, n0){
       block:blockHr,
       dayCells, nightCells, cr:crMode, rawDay:dn.day, rawNight:dn.night,
       instr:rInstr, simhr:0.0, tkoff:r.toff, ldg:r.ldg, auto:r.auto,
-      remarks:`${flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
+      remarks:`${flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}${r.offDay||''}z-${r.onTxt}${r.onDay||''}z ${hrsMinTxt(blockHr)}${fltTimeLine}`,
       capacity:cap, pic:cnPicValue(cfg, i, r.commander), self:cnSelfValue(cfg, i)};
   });
 }
@@ -1195,9 +1242,9 @@ function computeSummary(entries, cfg, sourceName){
   L.push('  SUMMARY — what this app did');
   L.push('============================================================');
   L.push(`  Read ${sourceName}: ${entries.length} records = ${flights.length} flights + ${sims.length} simulator session(s).`);
-  L.push('  Computed block hours, split each flight into Day / Night using an');
-  L.push('  estimate of sunrise/sunset at the departure airport, and logged');
-  L.push('  all block hours as Instrument flying.');
+  L.push('  Computed block hours, split each flight into Day / Night along the');
+  L.push('  route using the HKCAD night definition (sunset+30 min to sunrise-30 min,');
+  L.push('  surface level), and logged all block hours as Instrument flying.');
   L.push(`  Rank: ${cfg.rank}` + (cfg.mixedFleet ? '  (mixed fleet: aircraft type chosen per entry)' : `  (aircraft type: ${cfg.globalType} for all entries)`));
   L.push(`  Capacity per entry: ${capList}`);
   const fmtF=v=>(+v||0).toFixed(2);
@@ -1473,7 +1520,7 @@ function buildPdf(entries, bf, infoStr){
 // ================= DOM wiring ============================================
 function escHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-let rows=[], n0=0, infoStr='', sourceName='logbook.txt';
+let rows=[], infoStr='', sourceName='logbook.txt';
 let currentUrl=null, currentBlob=null, currentName='logbook.pdf';
 
 const $=id=>document.getElementById(id);
@@ -1506,8 +1553,6 @@ function loadTxt(txt, name){
   }
   rows=rr;
   sourceName=name||sourceName;
-  const d0=rows[0].date;
-  n0=dayOfYear(+d0.slice(0,4), +d0.slice(5,7), +d0.slice(8,10));
   infoStr=parseHeader(txt);
   const nSims=rows.filter(r=>r.sim).length;
   const nFlights=rows.length-nSims;
@@ -1564,7 +1609,7 @@ function buildLists(){
   // 6–10 hr flights: choose default cruise relief factor per flight (preview lets you override per row)
   const cr7Wrap=$('cr7Wrap'), cr7List=$('cr7List');
   cr7List.innerHTML='';
-  const band=rows.map((r,i)=>({r,i})).filter(o=>!o.r.sim && o.r.block/60>=6 && o.r.block/60<=10);
+  const band=rows.map((r,i)=>({r,i})).filter(o=>!o.r.sim && o.r.block/60>=6 && o.r.block/60<=8);
   cr7Wrap.hidden=band.length===0;
   const crOptions=[['auto','Auto (threshold)'],['3m','3-man crew'],['4m','4-man crew'],['off','Off (factor 1.0)']];
   band.forEach(o=>{
@@ -1724,7 +1769,7 @@ function rebuildPreview(){
   if(!rows.length) return;
   buildCnPicNotSelfList();
   const cfg=readCfg(); cfg.crForce=pvCr;
-  const base=buildEntries(cfg, rows, n0);
+  const base=buildEntries(cfg, rows);
   pvEntries=[];
   base.forEach((e,i)=>{
     if(pvDeleted[i]) return;
@@ -1750,7 +1795,7 @@ function insertManualEntry(afterIdx){
     type: cfg.mixedFleet ? (cfg.perEntryType[afterIdx]||cfg.globalType) : cfg.globalType,
     pic: cnPicValue(cfg, id, ''), self: cnSelfValue(cfg, id),
     capacity: cfg.rank==='CN' ? 'P1' : (cfg.rank==='SO' ? 'P2X' : 'P2'),
-    jrny:'', block:'', off:'', on:'', offTxt:'', onTxt:'',
+    jrny:'', block:'', off:'', on:'', offTxt:'', onTxt:'', offDay:'', onDay:'',
     dayCells:[0,0,0,0], nightCells:[0,0,0,0], cr:'auto', rawDay:0, rawNight:0,
     instr:0, simhr:0, tkoff:'', ldg:'', auto:'', remarks:''
   };

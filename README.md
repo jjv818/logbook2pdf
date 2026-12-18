@@ -12,7 +12,7 @@ Runs entirely offline in the browser or via command line. No data is uploaded, s
 
 ## Features
 - Parses merged logbook `.txt` exports (sectors, UTC off/on-block, takeoffs, landings, commander, simulator sessions)
-- Computes block hours, splits Day / Night using solar almanac at departure airport
+- Computes block hours, splits Day / Night along the great-circle route using the HKCAD night definition
 - Supports Captain (CN), First Officer (FO), Second Officer (SO) rank logic
 - Cruise relief factors for 3-man / 4-man crew with configurable threshold
 - Mixed fleet (per-entry aircraft type) or single fleet
@@ -116,24 +116,25 @@ This section documents the internal logic for transparency and reproducibility.
 | **SO** (Second Officer) | Always P2X (cruise relief only) |
 | **FO upgrade training** | If enabled + date set: flights **before** date use SO logic (P2X); on/after use FO logic |
 
-### 3. Day / Night Split (Solar Almanac)
-- Uses departure airport coordinates (ICAO → lat/lon table)
-- **Solar position** (Spencer 1971 approximation):
-  - Day of year → solar declination + equation of time
-  - Sunrise/sunset UTC at latitude/longitude (civil twilight -0.833°)
-- **Night window** = sunset → next sunrise (UTC minutes)
-- **Sector overlap**: Off-block → On-block (UTC minutes, handles midnight crossover)
-- **Night minutes** = overlap with night window
-- **Day minutes** = block minutes − night minutes
-- **Polar edge cases**: 24h sun → all Day; 24h dark → all Night
-- Convert to hours (÷60) for output
+### 3. Day / Night Split (HKCAD Night Definition, Along the Route)
+- **HKCAD definition**: *"The time between half an hour after sunset and half an hour before sunrise, with sunset and sunrise determined at surface level."* (Air Navigation (Hong Kong) Order 1995, Cap. 448C; CAD 509(A) / Form DCA 528 notes)
+- Each sector sampled **minute by minute along the great-circle route** from off-block to on-block:
+  - Aircraft position interpolated between departure and destination airport coordinates (`APT` table)
+  - Local solar date at that position (handles the date line and negative / next-day UTC minutes)
+  - **Solar position** (Spencer 1971 approximation): day of year → solar declination + equation of time
+  - Sunset/sunrise at the aircraft's lat/lon (surface-level civil twilight, −0.833°)
+  - Minute is **Night** iff local time at the aircraft is between sunset + 30 min and sunrise − 30 min; otherwise **Day**
+- **Day minutes** = block minutes − night minutes; convert to hours (÷60)
+- **Per-row date** is used (not the first row's date)
+- **Polar edge cases**: 24h sun (polar day) → Day; 24h dark (polar night) → Night
+- **Fallback**: if either airport is missing from `APT`, evaluate the departure point only (same rule)
 
 ### 4. Cruise Relief Factors
 - **Two factors**: 3-man crew factor (below threshold), 4-man crew factor (at/above threshold)
 - **Threshold** default 9.5 hr block time (configurable)
 - **Application rules**:
   - Block > 8 hr → Auto (uses threshold)
-  - Block 6–10 hr → user sets default per flight (Auto/3M/4M/Off) in card 3
+  - Block 6–8 hr → user sets default per flight (Auto/3M/4M/Off) in card 3
   - Block < 6 hr → never (factor 1.0)
 - **Per-flight override** in preview: `Auto / 3-man / 4-man / Off`
 - **Logged hours** = block hours × factor

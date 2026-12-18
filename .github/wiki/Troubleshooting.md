@@ -76,10 +76,10 @@ chmod +x logbook2pdf.sh
 
 ### Day/Night Seems Wrong
 
-- **Estimate only** — based on departure airport, civil twilight
-- Actual at altitude may differ
+- **Estimate only** — HKCAD night definition sampled along the great-circle route: half an hour after sunset to half an hour before sunrise, at surface level
+- Actual at altitude and exact route may differ
 - **Override:** Edit Day/Night cells in preview table
-- Check airport coordinates in `APT` table (edit if missing)
+- Check airport coordinates in `APT` table (edit if missing); if either airport is missing, the calculation falls back to the departure point only
 
 ### Totals Don't Match Manual Sum
 

@@ -82,9 +82,9 @@ async function main() {
   console.log('   - reads your merged logbook .txt (sectors, UTC off-block /');
   console.log('     on-block times, takeoffs, landings, auto-land, commander,');
   console.log('     simulator sessions);');
-  console.log('   - computes block hours, splits them into Day / Night using an');
-  console.log('     estimate of sunrise/sunset at the departure airport, and');
-  console.log('     logs all block hours as instrument flying;');
+  console.log('   - computes block hours, splits them into Day / Night along the route');
+  console.log('     using the HKCAD night definition (sunset+30 min to sunrise-30 min,');
+  console.log('     surface level), and logs all block hours as instrument flying;');
   console.log('   - prints a Form 407 table page: 18 rows per page, with');
   console.log('     "Totals brought forward" at the top and "Totals carried');
   console.log('     forward" at the bottom of every page.');
@@ -216,6 +216,7 @@ async function main() {
   console.log('     - block time 6-8 hr     : no factor by default — you are');
   console.log('       asked per flight below;');
   console.log('     - block time under 6 hr : never gets a factor (factor 1.0).');
+  console.log('   In short: >8 hr Auto / 6-8 hr you choose / <6 hr never.');
   console.log('');
   console.log('   Two CREW-COMPOSITION factors are used (the factor is the share');
   console.log('   of the block time that YOU log):');
@@ -525,6 +526,8 @@ async function main() {
       const landing = landingRaw ? tmin(landingRaw) : NaN;
       const block=(on-off+1440)%1440 || (on===off?0:1440);
       const offTxt=offRaw.replace(/[+-]\d$/,''), onTxt=onRaw.replace(/[+-]\d$/,'');
+      const daySfx=s=>{ const m=String(s).match(/[+-]\d$/); return m?m[0]:''; };
+      const offDay=daySfx(offRaw), onDay=daySfx(onRaw);
       const airborneTxt = airborneRaw ? airborneRaw.replace(/[+-]\d$/,'') : '';
       const landingTxt = landingRaw ? landingRaw.replace(/[+-]\d$/,'') : '';
       const nums=[];
@@ -532,7 +535,7 @@ async function main() {
       let auto='';
       if(i<tok.length && /^[YN]$/i.test(tok[i])) auto=tok[i++].toUpperCase();
       const commander=tok.slice(i).join(' ').trim();
-      rows.push({sim:false,date,fltNum:flt,from,to,reg,off,on,block,offTxt,onTxt,
+      rows.push({sim:false,date,fltNum:flt,from,to,reg,off,on,block,offTxt,onTxt,offDay,onDay,
         airborne,landing,airborneTxt,landingTxt,
         fromIcao:ap(from).icao,toIcao:ap(to).icao,toff:nums[0]||0,ldg:nums[1]||0,auto,commander});
     }
@@ -540,7 +543,18 @@ async function main() {
   }
 
   // ================= almanac day/night ====================================
-  function dayOfYear(y,m,d){ return Math.floor((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/86400000)+1; }
+  // HKCAD night = time between half an hour after sunset and half an hour before
+  // sunrise, with sunset and sunrise determined at surface level (Air Navigation
+  // (Hong Kong) Order 1995, Cap. 448C; CAD 509(A) / Form DCA 528 notes).
+  // Sample the great-circle route minute by minute and evaluate the sun at the
+  // aircraft's position and local solar date for each minute.
+  const NIGHT_MARGIN = 30;
+  function dayOfYear(y,m,d){ return Math.floor((Date.UTC(y,m-1,d)-Date.UTC(y,0,1))/86400000)+1; }
+  function dayOfYearFromMs(ms){ const d=new Date(ms); return dayOfYear(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate()); }
+  function dateBaseMs(s){
+    const m=String(s).match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+    return m ? Date.UTC(+m[1],+m[2]-1,+m[3]) : Date.UTC(2025,0,1);
+  }
   function nightWindowUTC(lat,lon,n){
     const g=2*Math.PI*(n-1)/365;
     const eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
@@ -552,17 +566,38 @@ async function main() {
     else{const w=Math.acos(arg)*180/Math.PI; srRaw=720-4*lon-eq-4*w; ssRaw=720-4*lon-eq+4*w;}
     return {sr:srRaw,ss:ssRaw,polar};
   }
-  function overlapMin(a0,a1,b0,b1){ return Math.max(0,Math.min(a1,b1)-Math.max(a0,b0)); }
-  function dayNight(offMin,onMin,lat,lon,n){
+  function isNightAt(lat,lon,utcMin,n){
     const {sr,ss,polar}=nightWindowUTC(lat,lon,n);
-    const blockHr=(onMin>=offMin?onMin-offMin:onMin+1440-offMin)/60;
-    if(polar===1)return {day:blockHr,night:0};
-    if(polar===-1)return {day:0,night:blockHr};
-    const f0=offMin,f1=onMin>=offMin?onMin:onMin+1440;
-    let night=overlapMin(f0,f1,ss,sr+1440);
-    night=Math.max(night,overlapMin(f0,f1,ss-1440,sr));
-    night=Math.max(night,overlapMin(f0,f1,ss+1440,sr+2880));
-    const nh=night/60;
+    if(polar===1) return false;
+    if(polar===-1) return true;
+    const start=((ss+NIGHT_MARGIN)%1440+1440)%1440;
+    const len=(((sr-NIGHT_MARGIN)-(ss+NIGHT_MARGIN))%1440+1440)%1440;
+    return (((utcMin-start)%1440+1440)%1440)<=len;
+  }
+  function gcPoint(lat1,lon1,lat2,lon2,f){
+    const R=Math.PI/180;
+    const la1=lat1*R, lo1=lon1*R, la2=lat2*R, lo2=lon2*R;
+    const d=Math.acos(Math.min(1,Math.max(-1,Math.sin(la1)*Math.sin(la2)+Math.cos(la1)*Math.cos(la2)*Math.cos(lo2-lo1))));
+    if(!(d>1e-9)) return {lat:lat1, lon:lon1};
+    const A=Math.sin((1-f)*d)/Math.sin(d), B=Math.sin(f*d)/Math.sin(d);
+    const x=A*Math.cos(la1)*Math.cos(lo1)+B*Math.cos(la2)*Math.cos(lo2);
+    const y=A*Math.cos(la1)*Math.sin(lo1)+B*Math.cos(la2)*Math.sin(lo2);
+    const z=A*Math.sin(la1)+B*Math.sin(la2);
+    return {lat:Math.atan2(z,Math.sqrt(x*x+y*y))/R, lon:Math.atan2(y,x)/R};
+  }
+  function dayNight(offMin,onMin,lat1,lon1,lat2,lon2,baseMs){
+    const blockMin=(onMin>=offMin?onMin-offMin:onMin+1440-offMin);
+    const blockHr=blockMin/60;
+    const route=isFinite(lat2)&&isFinite(lon2);
+    let nightMin=0;
+    for(let t=0;t<blockMin;t++){
+      const utcMin=offMin+t;
+      const p=route?gcPoint(lat1,lon1,lat2,lon2,t/blockMin):{lat:lat1,lon:lon1};
+      const dayShift=Math.floor((utcMin+4*p.lon)/1440);
+      const n=dayOfYearFromMs(baseMs+dayShift*86400000);
+      if(isNightAt(p.lat,p.lon,utcMin,n)) nightMin++;
+    }
+    const nh=nightMin/60;
     return {day:Math.max(0,blockHr-nh),night:Math.max(0,nh)};
   }
   function hrsMinTxt(hr){ const h=Math.floor(hr),m=Math.round((hr-h)*60); return h+'hr'+m+'min'; }
@@ -585,8 +620,6 @@ async function main() {
   const txt=fs.readFileSync(TXT,'utf8');
   const rows=parseTxt(txt);
   if(rows.length===0){ console.error('No parseable rows in '+TXT); process.exit(1); }
-  const y0=+rows[0].date.slice(0,4),m0=+rows[0].date.slice(5,7),d0=+rows[0].date.slice(8,10);
-  const n0=dayOfYear(y0,m0,d0);
 
   // per-simulator-session prompts (capacity + registration + takeoffs/landings)
   const simInfo={};
@@ -619,7 +652,7 @@ async function main() {
       console.log('   PIC = SELF for every flight; co-pilot left blank. You can add a co-pilot name in the final preview/editing section.');
     }
   }
-  console.log('Day/night split is estimated from departure-airport coordinates vs the solar almanac (HKCAD night = sunset to sunrise);');
+  console.log('Day/night split is sampled along the great-circle route using the HKCAD night definition (half an hour after sunset to half an hour before sunrise, at surface level);');
   console.log('all block hours go to Instrument flying; where cruise relief applies, the hours are multiplied by its factor.');
   if(simRows.length){
     console.log('------------------------------------------------------------');
@@ -646,17 +679,17 @@ async function main() {
     }
   }
 
-  // cruise relief for 6-10 hr flights (default Auto; over 8 hr applies automatically)
+  // cruise relief for 6-8 hr flights (default Auto; over 8 hr applies automatically)
   const cr7 = {};
   if(cruise === 'yes'){
-    const band = rows.map((r,i)=>({r,i})).filter(o=>!o.r.sim && o.r.block/60 >= 6 && o.r.block/60 <= 10);
+    const band = rows.map((r,i)=>({r,i})).filter(o=>!o.r.sim && o.r.block/60 >= 6 && o.r.block/60 <= 8);
     if(band.length){
       console.log('------------------------------------------------------------');
-      console.log(` Cruise relief — 6-10 hr flights: choose default factor per flight  (${band.length} found)`);
+      console.log(` Cruise relief — 6-8 hr flights: choose default factor per flight  (${band.length} found)`);
       console.log('------------------------------------------------------------');
       console.log('   Flights over 8 hr block time apply cruise relief automatically (Auto mode).');
       console.log('   Flights under 6 hr never get a factor.');
-      console.log('   For each 6-10 hr flight below, choose the default factor:');
+      console.log('   For each 6-8 hr flight below, choose the default factor:');
       console.log('     Auto  = use threshold (below = 3-man, above = 4-man)');
       console.log('     3-man = force 3-man crew factor');
       console.log('     4-man = force 4-man crew factor');
@@ -712,7 +745,9 @@ function splitConsistent(total, partA, partB){
         remarks:`SIM SESSION Training type: ${r.code}`,
         capacity:simCap, pic:simPic, self:cnSelfValue(i), cr:'off'};
     }
-    const dep=ap(r.from); const dn=dayNight(r.off,r.on,dep.lat,dep.lon,n0);
+    const dep=ap(r.from), arr=ap(r.to);
+    const route=!!(APT[r.from]&&APT[r.to]);
+    const dn=dayNight(r.off,r.on,dep.lat,dep.lon,route?arr.lat:NaN,route?arr.lon:NaN,dateBaseMs(r.date));
     const blockHr=r.block/60;
     let crMode='off'; // 'auto' | '3m' | '4m' | 'off'
     let fct=1;
@@ -760,7 +795,7 @@ function splitConsistent(total, partA, partB){
       jrny:`${r.fromIcao}-${r.toIcao}\n${off4.slice(0,2)}:${off4.slice(2)}z-${on4.slice(0,2)}:${on4.slice(2)}z`,
       dayCells, nightCells, cr:crMode, rawDay:dn.day, rawNight:dn.night,
       instr:rInstr, simhr:0.0, tkoff:r.toff, ldg:r.ldg, auto:r.auto,
-      remarks:`${flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}-${r.onTxt} ${hrsMinTxt(blockHr)}${fltTimeLine}`,
+      remarks:`${flt} ${r.fromIcao}-${r.toIcao}\nblk time: ${r.offTxt}${r.offDay||''}z-${r.onTxt}${r.onDay||''}z ${hrsMinTxt(blockHr)}${fltTimeLine}`,
       capacity:cap, pic:cnPicValue(i, r.commander), self:cnSelfValue(i)};
   });
 
@@ -929,9 +964,9 @@ function splitConsistent(total, partA, partB){
   console.log('  SUMMARY — what this script did');
   console.log('============================================================');
   console.log(`  Read ${TXT}: ${entries.length} records = ${flights.length} flights + ${sims.length} simulator session(s).`);
-  console.log('  Computed block hours, split each flight into Day / Night using an');
-  console.log('  estimate of sunrise/sunset at the departure airport, and logged');
-  console.log('  all block hours as Instrument flying.');
+  console.log('  Computed block hours, split each flight into Day / Night along the');
+  console.log('  route using the HKCAD night definition (sunset+30 min to sunrise-30 min,');
+  console.log('  surface level), and logged all block hours as Instrument flying.');
   console.log(`  Rank: ${rank}` + (mixedFleet ? '  (mixed fleet: aircraft type chosen per entry)' : `  (aircraft type: ${globalType} for all entries)`));
   console.log(`  Capacity per entry: ${capList}`);
   const fmtF = v => (+v||0).toFixed(2);
