@@ -4,6 +4,9 @@ Converts pilot logbook exports (tabular text) to **HKCAD Form 407 Personal Flyin
 
 Runs entirely offline in the browser or via command line. No data is uploaded, stored, or transmitted.
 
+## Live Demo
+**[https://logbook2pdf.nev3v3.workers.dev/](https://logbook2pdf.nev3v3.workers.dev/)** — hosted on Cloudflare Workers
+
 ## Features
 - Parses merged logbook `.txt` exports (sectors, UTC off/on-block, takeoffs, landings, commander, simulator sessions)
 - Computes block hours, splits Day / Night using solar almanac at departure airport
