@@ -7,6 +7,9 @@ Runs entirely offline in the browser or via command line. No data is uploaded, s
 ## Live Demo
 **[https://logbook2pdf.nev3v3.workers.dev/](https://logbook2pdf.nev3v3.workers.dev/)** — hosted on Cloudflare Workers
 
+> **Just want to use it?** Open the live demo link above and you're done — nothing to install.
+> This repo is for **hosting it yourself** (your own copy / domain) or **running it locally** offline.
+
 ## Features
 - Parses merged logbook `.txt` exports (sectors, UTC off/on-block, takeoffs, landings, commander, simulator sessions)
 - Computes block hours, splits Day / Night using solar almanac at departure airport
@@ -20,7 +23,10 @@ Runs entirely offline in the browser or via command line. No data is uploaded, s
 
 ## Quick Start
 
-### Web App (Recommended)
+### Just want to use it?
+Open the **[Live Demo](https://logbook2pdf.nev3v3.workers.dev/)** — no install, no setup. Done.
+
+### Self-host / run locally (this repo)
 1. Download `logbook.html` and open in any desktop browser
 2. Drag your logbook `.txt` onto the page, or paste the text
 3. Answer the prompts (rank, aircraft type, cruise relief, etc.)
