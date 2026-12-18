@@ -81,6 +81,91 @@ Cruise relief reduces logged hours to reflect only time at controls (bunk rest e
 - Column totals = direct sum of displayed row values (vertical consistency)
 - Grand totals may differ ~0.1–0.2 hr from exact math — prioritises human-checkable consistency
 
+## FAQ
+
+> **Comments, feedback, bug reports or suggestions?** Please post them on the [GitHub repository](https://github.com/jjv818/logbook2pdf) / [issue tracker](https://github.com/jjv818/logbook2pdf/issues). The same FAQ is also shown inside the [live app](https://logbook2pdf.nev3v3.workers.dev/#faq).
+
+### Does this tool collect or store my logbook data?
+No. All processing happens entirely on your device — the `.txt` file, form answers, and generated PDF never leave your browser or phone. No data is uploaded to any server, logged, or transmitted anywhere.
+
+### How does it work offline?
+The entire tool (parsing the `.txt`, computing day/night blocks, applying cruise relief, building the PDF) runs client-side in JavaScript. No external libraries, no CDN, no network required. Once the page is loaded, you can disconnect from the internet and it continues to work.
+
+### Why can't I just open the .html file from WhatsApp/Files on iPhone?
+WhatsApp's in-app preview and iOS Files Quick Look do not execute JavaScript. Since the app is a single-page JavaScript application, the preview shows a red banner *"This preview is not running the app's scripts"* and buttons cannot respond. The only one-tap path is a hosted HTTPS link so tapping the link opens the page in the browser where JavaScript runs.
+
+### Can I use this without a web host — just double-click the .html?
+On desktop, yes — any browser opens local `.html` files and runs JavaScript. On iPhone, no — local `.html` files cannot be opened in Safari from Files or WhatsApp preview.
+
+### What if I get a script error in the browser?
+The app shows the error in red above the buttons. Try reloading the page. If it keeps happening, open the `.html` in a desktop browser, or host it and test from the link.
+
+### What prompts appear on the page?
+When the form loads, the script runs `loadTxt()` on your `.txt` and then asks for answers in this order:
+
+1. **Rank** (CN / FO / SO): decides which Day/Night sub-column receives the hours for each flight. **CN** → all flights P1. **FO** → P1 U/S only when BOTH takeoff and landing are accomplished, otherwise P2. **SO** → all flights P2X (SO only does cruise relief). **SO under training: select FO** — P1(U/S) will be counted when there is a takeoff and landing. If you are an FO undergoing upgrade training, a follow-up prompt asks for your **upgrade date**: flights before that date use SO logic (P2X), on/after use FO logic.
+2. **FO upgrade training** (shown only when rank = FO): choose Yes and enter a date — before the date ⇒ P2X (SO logic), on/after ⇒ P1 U/S or P2 (FO logic).
+3. **Mixed fleet** (yes/no): if **yes**, you must pick an aircraft type for *every* flight row; if **no** (or default **n**), one type (globalType) is used for all entries.
+4. **Aircraft type**: dropdowns list A300, A320, A321, A333, A359, A35K, B738, B744, B748, B773ER, B777, PA-28. Per-row selections only when mixed fleet. If your desired type is not in the dropdown, you can edit it directly in the preview table at the end.
+5. **Global type**: aircraft type applied to all entries when not mixed.
+6. **Cruise relief** (yes/no): per flight, shown only when cruise relief is enabled in card 3; choose Auto / 3-man / 4-man / Off per row in card 3's list and in the preview (only for non-sim rows).
+7. **3-man crew factor** (input 0–1): share of block time below the crossover threshold (default 9.5 hr).
+8. **4-man crew factor** (input 0–1): share of block time at/above the crossover threshold.
+9. **Simulator sessions**: choose type from the `.txt` (e.g. `P5`, `P6` → normalizes `777`→`B777`); default simulator no. = 14, reg = CPA14.
+10. **Takeoff / landing columns**: columns 10 & 11 of each row (`date  flight  reg  PIC  co-pilot  block hrs …`). Example row: `2025/10/27  250   LHR HKG   B-XXX  12:03  17:53 ... 1  1  N  JOHN DOE`.
+
+### What happens if I leave some cells blank?
+The script treats missing values as zero where appropriate (day/night, block hours, capacity) and still computes totals. Press **Reset manual edits** to restore computed values after editing/deleting rows.
+
+### How is the "no upload" guarantee enforced?
+The tool never sends the `.txt` to any server. The generated PDF is written locally in memory and saved to disk next to the `.txt`. Only the final file leaves the device.
+
+### How are Day / Night flying times calculated?
+**HKCAD definition of night:** *"The time between half an hour after sunset and half an hour before sunrise, with sunset and sunrise determined at surface level."* — Air Navigation (Hong Kong) Order 1995 (Cap. 448C), as applied in HKCAD licensing guidance (CAD 509(A)) and the Form DCA 528 notes.
+
+For each flight sector, the script samples the flight **along its great-circle route** minute by minute from off-block to on-block. At each minute it computes the aircraft's position from the departure and destination airport coordinates, determines the local solar date at that position, and evaluates a **solar almanac formula** (Spencer 1971, surface-level civil twilight at −0.833° elevation) to get sunset and sunrise at the aircraft's position:
+
+- **Night** = minutes when local time at the aircraft is between sunset + 30 minutes and sunrise − 30 minutes
+- **Day** = total block minutes − night minutes
+
+Evaluating at the aircraft's position (rather than the departure airport only) matters on long-haul sectors where the aircraft outruns sunset/sunrise or crosses the date line — e.g. HKG↔North America, HKG↔Europe and HKG↔Australia.
+
+These totals (in hours) are placed into the appropriate **Day P1 / P1(U/S) / P2-P2X / P-UT** and **Night P1 / P1(U/S) / P2-P2X / P-UT** sub-columns based on your **Rank** and the flight's **Operating Capacity** (determined from takeoff/landing flags for FO; always P1 for CN; always P2X for SO).
+
+**Polar edge cases**: at the aircraft's position, 24-hour sun (polar day) counts as Day and 24-hour darkness (polar night) counts as Night. Routes passing near the poles (e.g. HKG–JFK great-circle) can show Day/Night transitions along the flight.
+
+If either airport is missing from the built-in coordinate table, the calculation falls back to the departure airport only (same HKCAD rule).
+
+The result is an **estimate** — actual sunrise/sunset at altitude and exact position may differ slightly. You can always override any Day/Night cell in the preview table before generating the PDF.
+
+### Why do Day + Night sometimes not exactly equal Instrument in the totals?
+Each flight row stores **pre-rounded** values so that the displayed cells are internally consistent:
+
+- For regular flights: **displayed Day + displayed Night = displayed Instrument** in every row.
+- For simulator sessions: Day = Night = 0, Instrument = 2.0 (simulator time goes to Instrument flying, not Day/Night).
+
+The rounding uses a `splitConsistent()` method: the exact Day/Night split is proportionally scaled so their 1-decimal-place rounded values sum exactly to the rounded Instrument total. This means the numbers you see on screen/PDF **always add up correctly by eye**.
+
+**Trade-off**: the grand totals (carried-forward row) may differ by ~0.1–0.2 hr from the mathematically exact sum of full-precision values. We prioritise human-checkable consistency over theoretical precision.
+
+**Vertical consistency**: column totals (carried-forward row) are the **direct sum of the displayed row values** — no re-rounding. Add the Day cells down any column and you'll get the Day total. Same for Night and Instrument.
+
+### How does cruise relief work — what are the 3-man / 4-man factors and the threshold?
+Cruise relief reduces the block hours you log to reflect only the time you're actually at the controls (rest in bunk doesn't count). The tool uses two **crew-composition factors**:
+
+- **3-man crew factor** — for sectors typically flown with 3 pilots (2 operating, 1 resting). Typical range: 0.55–0.65.
+- **4-man crew factor** — for sectors typically flown with 4 pilots (2 operating, 2 resting). Typical range: 0.40–0.50.
+
+A **crossover threshold** (default 9.5 hr block time) decides which factor applies automatically: flights **below** the threshold get the 3-man factor; flights **at/above** get the 4-man factor. You can change the threshold to match your airline's rostering (e.g. 9.0, 10.0).
+
+**Per-flight override in preview:** The **Cruise relief** column lets you pick **Auto / 3-man / 4-man / Off** for each row individually. This handles edge cases like HKG–AKL (~9.5 hr, 3-man crew) where the automatic threshold would pick the wrong factor. Color coding: **thick left border** on the CR cell and affected hours (Day/Night/Instr) — 3-man = amber, 4-man = dark green, Off = red, Auto = gray.
+
+**6–8 hr flights list:** In card 3, flights between 6–8 hr block time are shown with a dropdown (Auto/3-man/4-man/Off) so you can set defaults before preview. The preview table lets you fine-tune each row.
+
+**Flights under 6 hr** never get a factor (factor 1.0). **Flights over 8 hr** get a factor automatically (Auto mode). **6–8 hr flights** are listed in card 3 for you to set a default — Auto applies the threshold-based factor, 3-man/4-man force a specific factor, Off disables it entirely.
+
+**Day/Night split and manual adjustment:** the factor multiplies the computed Day and Night hours by the same factor (a proportional split). It cannot know which part of the flight you were actually at the controls. If actual conditions differ (e.g. rest was taken during the day and you flew at night), edit the **Day / Night** cells for that row in the preview table — totals recalculate live.
+
 ## Deploy Your Own
 Drag the `cloudflare-pages/` folder to [Cloudflare Pages Direct Upload](https://dash.cloudflare.com/pages) or connect a GitHub repo for auto-deploy on push.
 
